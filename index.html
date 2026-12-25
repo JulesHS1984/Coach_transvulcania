@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coach Transvulcania</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            obsidian: '#0b0f17',
+            slatecard: '#121826',
+            slateborder: '#1f293d',
+            ambertrail: '#f59e0b',
+            pine: '#10b981',
+            coral: '#ef4444',
+            skyhrv: '#38bdf8'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #0b0f17;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(18, 24, 38, 0.96) 0%, rgba(13, 18, 30, 0.98) 100%);
+      border: 1px solid #1f293d;
+      box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.65);
+    }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 240px;
+    }
+    @media (min-width: 768px) {
+      .chart-wrap { height: 270px; }
+    }
+    .safe-bottom {
+      padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    }
+  </style>
+</head>
+<body class="safe-bottom min-h-screen">
+  <!-- Contenedor principal centrado y fluido -->
+  <div class="mx-auto max-w-4xl px-3 sm:px-5 pt-4">
+    <!-- Cabecera superior -->
+    <header class="glass-card rounded-2xl p-4 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400 font-extrabold text-sm">TV</span>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">Coach Transvulcania</h1>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">67 kg</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">
+          Entrenador personal · Media Transvulcania (mayo 2027) · Control sóleo + Intervals.icu
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnCopySummary" type="button" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold text-xs transition flex items-center gap-1.5">
+          <span>Copiar resumen chat</span>
+        </button>
+        <button id="btnResetDemo" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs border border-slate-700 transition">
+          Restaurar datos
+        </button>
+      </div>
+    </header>
+
+    <!-- Banner de notificaciones / toast sin alert() -->
+    <div id="toastBanner" class="hidden mb-4 rounded-xl px-4 py-2.5 text-xs font-medium border transition-all"></div>
+
+    <!-- VISTA 1: HOY / COACH -->
+    <section id="view-hoy" class="space-y-4">
+      <!-- Tarjeta del día con semáforo automático -->
+      <article id="todayCard" class="glass-card rounded-2xl p-4 sm:p-5 border-l-4 border-l-amber-400">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider font-semibold text-amber-400">Sábado 26 de diciembre de 2026 · Decisión del Coach</p>
+            <h2 id="todayTitle" class="text-lg sm:text-xl font-bold text-white mt-0.5">Descanso activo o paseo suave (20–30 min)</h2>
+          </div>
+          <span id="semaphoreBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">
+            <span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+            ÁMBAR · Contexto exógeno
+          </span>
+        </div>
+
+        <p id="todayReasoning" class="text-sm text-slate-300 mt-3 leading-relaxed"></p>
+
+        <!-- KPIs rápidos del último bienestar -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4">
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <p class="text-[11px] text-slate-400">FC reposo (25 dic)</p>
+            <p id="kpiRhr" class="text-lg font-extrabold text-amber-400 mt-0.5">60 lpm</p>
+            <p class="text-[10px] text-slate-500">Base ~53 lpm</p>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <p class="text-[11px] text-slate-400">HRV (25 dic)</p>
+            <p id="kpiHrv" class="text-lg font-extrabold text-sky-400 mt-0.5">26 ms</p>
+            <p class="text-[10px] text-slate-500">Media ~36,5 ms</p>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <p class="text-[11px] text-slate-400">CTL / ATL</p>
+            <p id="kpiLoad" class="text-lg font-extrabold text-white mt-0.5">11.5 / 14.3</p>
+            <p id="kpiTsb" class="text-[10px] text-rose-300">TSB -2.8</p>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3">
+            <p class="text-[11px] text-slate-400">Rutina 15 min hoy</p>
+            <p class="text-lg font-extrabold text-emerald-400 mt-0.5">Ligera</p>
+            <p class="text-[10px] text-slate-500">Sóleo flex. sin rebote</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- Formulario rápido de sensaciones (guardado en localStorage) -->
+      <article class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm sm:text-base font-bold text-white">Registro rápido de sensaciones</h3>
+          <span class="text-[11px] text-slate-400">Se guarda en el móvil</span>
+        </div>
+        <form id="feelingForm" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1" for="fDate">Fecha</label>
+              <input id="fDate" type="date" value="2026-12-26" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1" for="fActivity">Actividad</label>
+              <select id="fActivity" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="Descanso / Paseo">Descanso / Paseo</option>
+                <option value="Rodaje / Trail">Rodaje / Trail</option>
+                <option value="Carrera (San Silvestre)">Carrera (San Silvestre)</option>
+                <option value="Tenis">Tenis</option>
+                <option value="Baloncesto">Baloncesto</option>
+                <option value="Fuerza 15 min">Fuerza 15 min</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1" for="fContext">Contexto</label>
+              <select id="fContext" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="Normal">Normal</option>
+                <option value="Partido">Partido</option>
+                <option value="Alcohol">Alcohol / Trasnochar</option>
+                <option value="Sueño cortado">Sueño cortado</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <label class="text-slate-400" for="fRpe">RPE (esfuerzo percibido)</label>
+                <span id="rpeValueLabel" class="font-bold text-amber-400">3 / 10</span>
+              </div>
+              <input id="fRpe" type="range" min="1" max="10" value="3" class="w-full accent-amber-400" />
+            </div>
+            <div>
+              <span class="block text-xs text-slate-400 mb-1">Semáforo sóleo</span>
+              <div class="grid grid-cols-3 gap-2" id="soleoSelector">
+                <button type="button" data-soleo="Verde" class="soleo-btn py-2 rounded-xl text-xs font-bold border border-emerald-500/40 bg-emerald-500/10 text-emerald-300">Verde</button>
+                <button type="button" data-soleo="Ámbar" class="soleo-btn py-2 rounded-xl text-xs font-bold border border-amber-400 bg-amber-500/25 text-amber-200 ring-2 ring-amber-400/40">Ámbar</button>
+                <button type="button" data-soleo="Rojo" class="soleo-btn py-2 rounded-xl text-xs font-bold border border-rose-500/40 bg-rose-500/10 text-rose-300">Rojo</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-400 mb-1" for="fNote">Nota corta</label>
+            <input id="fNote" type="text" placeholder="Ej. Tirantez leve al despertar, noche movida..." class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400" />
+          </div>
+
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">
+            Guardar registro y recalcular semáforo
+          </button>
+        </form>
+
+        <!-- Últimos registros guardados -->
+        <div class="mt-4 pt-3 border-t border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Historial de sensaciones</h4>
+            <div class="flex items-center gap-2">
+              <button id="btnExportFeelings" type="button" class="text-[11px] text-sky-400 hover:underline">Exportar CSV</button>
+              <label class="text-[11px] text-amber-400 hover:underline cursor-pointer">
+                Importar CSV
+                <input id="inputFeelingsCsv" type="file" accept=".csv,text/csv" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <div id="feelingsList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+      </article>
+
+      <!-- Microciclo editable 26 dic – 3 ene -->
+      <article class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white">Microciclo editable (26 dic – 3 ene)</h3>
+            <p class="text-xs text-slate-400">Incluye tenis (30 dic), San Silvestre Toledo 8 km (31 dic) y ajuste de sóleo.</p>
+          </div>
+          <button id="btnAddSession" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700">
+            + Añadir día
+          </button>
+        </div>
+        <div id="microcycleList" class="space-y-2"></div>
+      </article>
+
+      <!-- Importar CSV de Intervals.icu -->
+      <article class="glass-card rounded-2xl p-4 sm:p-5">
+        <h3 class="text-sm font-bold text-white mb-1">Sincronizar CSV de Intervals.icu</h3>
+        <p class="text-xs text-slate-400 mb-3">Actualiza gráficos y métricas con tus exportaciones recientes (filtra automáticamente micro-sesiones &lt; 30 s).</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-900/60 p-3 text-center cursor-pointer hover:border-amber-400/60 transition">
+            <span class="text-xs font-semibold text-amber-300">Importar activities.csv</span>
+            <span class="text-[11px] text-slate-500 mt-0.5">Actualiza volumen y disciplinas</span>
+            <input id="inputActivitiesCsv" type="file" accept=".csv,text/csv" class="hidden" />
+          </label>
+          <label class="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-900/60 p-3 text-center cursor-pointer hover:border-sky-400/60 transition">
+            <span class="text-xs font-semibold text-sky-300">Importar wellness.csv</span>
+            <span class="text-[11px] text-slate-500 mt-0.5">Actualiza FC reposo, HRV y CTL/ATL</span>
+            <input id="inputWellnessCsv" type="file" accept=".csv,text/csv" class="hidden" />
+          </label>
+        </div>
+      </article>
+    </section>
+
+    <!-- VISTA 2: GRÁFICOS -->
+    <section id="view-graficos" class="hidden space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="glass-card rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">Actividades válidas</p>
+          <p id="statActivitiesCount" class="text-xl font-extrabold text-white mt-0.5">57</p>
+          <p id="statFilteredNoise" class="text-[10px] text-emerald-400">3 micro-sesiones filtradas</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">Distancia total</p>
+          <p id="statTotalKm" class="text-xl font-extrabold text-amber-400 mt-0.5">0 km</p>
+          <p class="text-[10px] text-slate-500">4 jul – 25 dic 2026</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">FC reposo media</p>
+          <p id="statAvgRhr" class="text-xl font-extrabold text-sky-400 mt-0.5">53 lpm</p>
+          <p class="text-[10px] text-slate-500">13 nov – 25 dic</p>
+        </div>
+        <div class="glass-card rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">HRV media</p>
+          <p id="statAvgHrv" class="text-xl font-extrabold text-emerald-400 mt-0.5">36.5 ms</p>
+          <p id="statSleepAnomalies" class="text-[10px] text-amber-300">6 noches &gt;17h señaladas</p>
+        </div>
+      </div>
+
+      <article class="glass-card rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-sm font-bold text-white">FC reposo vs HRV (13 nov – 25 dic)</h3>
+          <span class="text-[11px] text-slate-400">Picos exógenos marcados</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartRhrHrv"></canvas></div>
+        <div class="mt-2 flex flex-wrap gap-2 text-[11px] text-slate-300">
+          <span class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700">22 nov: Alcohol/trasnochar</span>
+          <span class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700">12 dic: Alcohol/trasnochar</span>
+          <span class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700">25 dic: Papá Noel + 10 km</span>
+        </div>
+      </article>
+
+      <article class="glass-card rounded-2xl p-4">
+        <h3 class="text-sm font-bold text-white mb-2">Carga CTL / ATL / TSB</h3>
+        <div class="chart-wrap"><canvas id="chartLoad"></canvas></div>
+      </article>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <article class="glass-card rounded-2xl p-4">
+          <h3 class="text-sm font-bold text-white mb-2">Volumen semanal (km, sin ruido)</h3>
+          <div class="chart-wrap"><canvas id="chartWeeklyKm"></canvas></div>
+        </article>
+        <article class="glass-card rounded-2xl p-4">
+          <h3 class="text-sm font-bold text-white mb-2">Disciplinas (sesiones válidas)</h3>
+          <div class="chart-wrap"><canvas id="chartDisciplines"></canvas></div>
+        </article>
+      </div>
+
+      <article class="glass-card rounded-2xl p-4">
+        <h3 class="text-sm font-bold text-white mb-2">Anomalías de sueño detectadas (&gt;17 h)</h3>
+        <p class="text-xs text-slate-400 mb-2">Excluidas de promedios/tendencias de descanso para evitar sesgo por lecturas fusionadas.</p>
+        <div id="sleepAnomaliesList" class="flex flex-wrap gap-2 text-xs"></div>
+      </article>
+    </section>
+
+    <!-- VISTA 3: RUTA MAYO -->
+    <section id="view-ruta" class="hidden space-y-4">
+      <article class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase tracking-wider font-semibold text-amber-400">Objetivo principal</p>
+          <h2 class="text-xl font-extrabold text-white mt-0.5">Media Maratón Transvulcania</h2>
+          <p class="text-xs text-slate-400 mt-1">Meta: terminar disfrutando, sin sufrir, protegiendo sóleo y compaginando partidos.</p>
+        </div>
+        <div class="rounded-2xl bg-amber-500/15 border border-amber-400/30 px-5 py-3 text-center shrink-0">
+          <p id="countdownDays" class="text-3xl font-extrabold text-amber-400 leading-none">--</p>
+          <p class="text-[11px] font-semibold text-amber-200 mt-1">días restantes</p>
+        </div>
+      </article>
+
+      <article class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <h3 class="text-sm font-bold text-white">Fases de preparación (ene – may 2027)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-xl bg-slate-900/80 border border-emerald-500/30 p-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-300">Enero · Base y sóleo</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Prioridad</span>
+            </div>
+            <p class="text-xs text-slate-300 mt-1.5">Continuidad sin dolor, 2–3 carreras/sem, rodajes cómodos y desnivel progresivo en la 2.ª quincena.</p>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5">
+            <span class="text-xs font-bold text-sky-300">Feb – Mar · Construcción + Prep 1</span>
+            <p class="text-xs text-slate-300 mt-1.5">Ciclos 3:1 (3 carga + 1 descarga). Primera carrera de montaña (10–15 km, perfil amable) para validar sóleo.</p>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5">
+            <span class="text-xs font-bold text-amber-300">Abril · Pico controlado + Prep 2</span>
+            <p class="text-xs text-slate-300 mt-1.5">Tirada larga de 2–2,5 h por tiempo/desnivel. Segunda carrera 3–4 semanas antes para probar nutrición y bajadas.</p>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-3.5">
+            <span class="text-xs font-bold text-purple-300">Mayo · Tapering y carrera</span>
+            <p class="text-xs text-slate-300 mt-1.5">Bajar volumen manteniendo chispa corta. Caminata rápida en subidas y cadencia corta en bajadas.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="glass-card rounded-2xl p-4 sm:p-5">
+        <h3 class="text-sm font-bold text-white mb-2">Checklist de 2 carreras de preparación</h3>
+        <div id="raceChecklist" class="space-y-2"></div>
+      </article>
+
+      <article class="glass-card rounded-2xl p-4 sm:p-5">
+        <h3 class="text-sm font-bold text-white mb-1">Rutina diaria de 15 min + fuerza excéntrica de sóleo</h3>
+        <p class="text-xs text-slate-400 mb-3">Base: flexiones, sentadillas, tríceps y planchas. Añade en días de sóleo sano:</p>
+        <ul class="space-y-2 text-xs text-slate-200">
+          <li class="flex items-start gap-2 rounded-xl bg-slate-900/70 border border-slate-800 p-2.5">
+            <span class="text-emerald-400 font-bold">1.</span>
+            <span><strong>Elevaciones de talón con rodilla flexionada</strong> (sentado o ligera flexión): 3×12–15 lentas, controlando la bajada.</span>
+          </li>
+          <li class="flex items-start gap-2 rounded-xl bg-slate-900/70 border border-slate-800 p-2.5">
+            <span class="text-emerald-400 font-bold">2.</span>
+            <span><strong>Zancadas / sentadillas unilaterales</strong> (2–3 días/sem): estabilidad para senderos técnicos.</span>
+          </li>
+          <li class="flex items-start gap-2 rounded-xl bg-slate-900/70 border border-slate-800 p-2.5">
+            <span class="text-amber-400 font-bold">3.</span>
+            <span><strong>Regla con partidos (tenis/baloncesto):</strong> si hay tirantez en sóleo, recorta o pospone el partido antes que forzar bajadas.</span>
+          </li>
+        </ul>
+      </article>
+    </section>
+  </div>
+
+  <!-- Navegación inferior fija tipo app móvil -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 backdrop-blur border-t border-slate-800">
+    <div class="mx-auto max-w-4xl grid grid-cols-3">
+      <button type="button" data-tab="hoy" class="nav-btn py-3 flex flex-col items-center justify-center gap-0.5 text-amber-400 font-bold text-xs">
+        <span>Hoy / Coach</span>
+      </button>
+      <button type="button" data-tab="graficos" class="nav-btn py-3 flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium text-xs">
+        <span>Gráficos</span>
+      </button>
+      <button type="button" data-tab="ruta" class="nav-btn py-3 flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium text-xs">
+        <span>Ruta Mayo</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // =========================================================================
+    // 1. DATOS PRECARGADOS REALES (Intervals.icu 4 jul – 25 dic 2026)
+    // =========================================================================
+    const INITIAL_ACTIVITIES = [
+      { id: "i227633540", type: "Run", date: "2026-12-25T12:16:41", dist: 10006, dur: 3361, name: "Lunch Correr", hr: 139, load: 41, weight: 67 },
+      { id: "i226324065", type: "Run", date: "2026-12-22T12:18:35", dist: 4594, dur: 1219, name: "Lunch Correr", hr: 141, load: 17, weight: 67 },
+      { id: "i224772123", type: "Run", date: "2026-12-19T09:30:01", dist: 10008, dur: 3239, name: "Morning Correr", hr: 157, load: 65, weight: 67 },
+      { id: "i223061966", type: "Run", date: "2026-12-15T13:12:32", dist: 10141, dur: 3182, name: "Lunch Correr", hr: 147, load: 52, weight: 67 },
+      { id: "i222560250", type: "Run", date: "2026-12-13T10:54:18", dist: 10092, dur: 3411, name: "Morning Correr", hr: 143, load: 50, weight: 67 },
+      { id: "i222560088", type: "Run", date: "2026-12-10T18:04:11", dist: 4021, dur: 1459, name: "Evening Correr", hr: 144, load: 23, weight: 67 },
+      { id: "i222560093", type: "Run", date: "2026-12-08T09:05:24", dist: 7300, dur: 2773, name: "Morning Correr", hr: 136, load: 34, weight: 67 },
+      { id: "i214609467", type: "Workout", date: "2026-11-25T17:55:29", dist: 0, dur: 1639, name: "Afternoon Entrenamiento", hr: 97, load: 7, weight: 67 },
+      { id: "i214148312", type: "Workout", date: "2026-11-24T17:13:06", dist: 0, dur: 905, name: "Afternoon Entrenamiento", hr: 106, load: 5, weight: 67 },
+      { id: "i213630755", type: "Workout", date: "2026-11-23T13:19:17", dist: 0, dur: 1109, name: "Lunch Entrenamiento", hr: 94, load: 2, weight: 67 },
+      { id: "i212620298", type: "Run", date: "2026-11-15T07:58:49", dist: 10009, dur: 3214, name: "Morning Correr", hr: 142, load: 47, weight: 67 },
+      { id: "i212620320", type: "Run", date: "2026-11-14T08:20:04", dist: 10071, dur: 3289, name: "Morning Correr", hr: 138, load: 42, weight: 67 },
+      { id: "i212620341", type: "Run", date: "2026-11-07T13:11:48", dist: 10451, dur: 3273, name: "Lunch Correr", hr: 145, load: 50, weight: 67 },
+      { id: "i212620366", type: "Run", date: "2026-11-01T09:03:11", dist: 10077, dur: 3452, name: "Morning Correr", hr: 137, load: 43, weight: 67 },
+      { id: "i212620391", type: "Run", date: "2026-10-25T08:37:09", dist: 21280, dur: 5661, name: "Morning Correr", hr: 164, load: 137, weight: 67 },
+      { id: "i212620425", type: "Run", date: "2026-10-18T10:02:17", dist: 16009, dur: 4612, name: "Morning Correr", hr: 153, load: 87, weight: 67 },
+      { id: "i212620457", type: "Run", date: "2026-10-17T10:34:29", dist: 10081, dur: 3339, name: "Morning Correr", hr: 138, load: 43, weight: 67 },
+      { id: "i212620480", type: "Run", date: "2026-10-15T18:00:43", dist: 2009, dur: 735, name: "Evening Correr", hr: 138, load: 10, weight: 67 },
+      { id: "i212620485", type: "TrailRun", date: "2026-10-12T09:12:50", dist: 12424, dur: 4280, name: "Morning Carrera de senderos", hr: 151, load: 83, weight: 67 },
+      { id: "i212620510", type: "Run", date: "2026-10-10T11:00:51", dist: 10037, dur: 2935, name: "Lunch Correr", hr: 164, load: 72, weight: 67 },
+      { id: "i212620533", type: "Run", date: "2026-10-07T17:04:45", dist: 10028, dur: 2892, name: "Afternoon Correr", hr: 149, load: 52, weight: 67 },
+      { id: "i212620555", type: "Run", date: "2026-10-04T09:01:10", dist: 12908, dur: 4042, name: "Morning Correr", hr: 147, load: 65, weight: 67 },
+      { id: "i212620587", type: "Run", date: "2026-10-03T08:10:02", dist: 9975, dur: 3265, name: "Morning Correr", hr: 142, load: 47, weight: 67 },
+      { id: "i212620605", type: "VirtualRun", date: "2026-10-03T08:09:17", dist: 5, dur: 3, name: "Morning Carrera virtual", hr: 67, load: 0, weight: 67 },
+      { id: "i212620622", type: "VirtualRun", date: "2026-10-01T17:58:40", dist: 2005, dur: 1307, name: "Afternoon Carrera virtual", hr: 94, load: 8, weight: 67 },
+      { id: "i212620612", type: "Workout", date: "2026-10-01T16:56:42", dist: 0, dur: 2500, name: "Afternoon Entrenamiento", hr: 102, load: 20, weight: 67 },
+      { id: "i212620625", type: "Run", date: "2026-09-30T13:13:20", dist: 10116, dur: 3239, name: "Lunch Correr", hr: 145, load: 51, weight: 67 },
+      { id: "i212620649", type: "TrailRun", date: "2026-09-27T08:25:20", dist: 11040, dur: 4019, name: "Morning Carrera de senderos", hr: 146, load: 67, weight: 67 },
+      { id: "i212620671", type: "Run", date: "2026-09-25T09:14:07", dist: 10164, dur: 3147, name: "Morning Correr", hr: 155, load: 62, weight: 67 },
+      { id: "i212620688", type: "Run", date: "2026-09-23T06:55:11", dist: 10084, dur: 3175, name: "Morning Correr", hr: 146, load: 50, weight: 67 },
+      { id: "i212620714", type: "VirtualRun", date: "2026-09-21T17:28:10", dist: 4, dur: 8, name: "Afternoon Carrera virtual", hr: 68, load: 0, weight: 67 },
+      { id: "i212620722", type: "Run", date: "2026-09-20T08:12:49", dist: 8006, dur: 2618, name: "Morning Correr", hr: 142, load: 38, weight: 67 },
+      { id: "i212620746", type: "Run", date: "2026-09-16T07:09:43", dist: 5381, dur: 1992, name: "Morning Correr", hr: 132, load: 23, weight: 67 },
+      { id: "i212620766", type: "Hike", date: "2026-09-12T09:13:41", dist: 19456, dur: 24232, name: "Morning Caminata", hr: 111, load: 148, weight: 67 },
+      { id: "i212620778", type: "MountainBikeRide", date: "2026-08-29T11:04:56", dist: 5242, dur: 2280, name: "Lunch BTT", hr: 83, load: 5, weight: 67 },
+      { id: "i212620787", type: "Run", date: "2026-08-25T19:48:28", dist: 6372, dur: 2183, name: "Evening Correr", hr: 131, load: 24, weight: 67 },
+      { id: "i212620808", type: "TrailRun", date: "2026-08-23T09:01:30", dist: 14146, dur: 7367, name: "Morning Carrera de senderos", hr: 135, load: 106, weight: 67 },
+      { id: "i212620837", type: "TrailRun", date: "2026-08-19T07:04:12", dist: 11008, dur: 3843, name: "Morning Carrera de senderos", hr: 143, load: 57, weight: 67 },
+      { id: "i212620868", type: "TrailRun", date: "2026-08-17T07:59:15", dist: 11007, dur: 3825, name: "Morning Carrera de senderos", hr: 146, load: 62, weight: 67 },
+      { id: "i212620900", type: "Run", date: "2026-08-16T09:57:15", dist: 14009, dur: 4274, name: "Morning Correr", hr: 155, load: 85, weight: 67 },
+      { id: "i212620925", type: "Run", date: "2026-08-13T06:32:50", dist: 10081, dur: 3450, name: "Morning Correr", hr: 135, load: 41, weight: 67 },
+      { id: "i212620943", type: "Run", date: "2026-08-11T20:00:17", dist: 16171, dur: 5397, name: "Night Correr", hr: 152, load: 98, weight: 67 },
+      { id: "i212620980", type: "MountainBikeRide", date: "2026-08-09T10:50:52", dist: 6449, dur: 2314, name: "Morning BTT", hr: 95, load: 8, weight: 67 },
+      { id: "i212620984", type: "TrailRun", date: "2026-08-09T08:12:28", dist: 10017, dur: 3229, name: "Morning Carrera de senderos", hr: 141, load: 46, weight: 67 },
+      { id: "i212621013", type: "Run", date: "2026-08-08T11:33:00", dist: 10008, dur: 3395, name: "Lunch Correr", hr: 149, load: 59, weight: 67 },
+      { id: "i212621048", type: "Run", date: "2026-08-08T11:31:38", dist: 9, dur: 7, name: "Lunch Correr", hr: 77, load: 0, weight: 67 },
+      { id: "i212621053", type: "Run", date: "2026-07-31T10:52:29", dist: 6667, dur: 2779, name: "Morning Correr", hr: 140, load: 43, weight: 67 },
+      { id: "i212621075", type: "Run", date: "2026-07-30T11:31:15", dist: 6005, dur: 1945, name: "Lunch Correr", hr: 155, load: 38, weight: 67 },
+      { id: "i212621091", type: "TrailRun", date: "2026-07-29T07:46:19", dist: 10025, dur: 3219, name: "Morning Carrera de senderos", hr: 146, load: 53, weight: 67 },
+      { id: "i212621118", type: "TrailRun", date: "2026-07-27T08:31:29", dist: 9167, dur: 3354, name: "Morning Carrera de senderos", hr: 139, load: 56, weight: 67 },
+      { id: "i212621138", type: "TrailRun", date: "2026-07-25T08:28:03", dist: 13451, dur: 4135, name: "Morning Carrera de senderos", hr: 147, load: 67, weight: 67 },
+      { id: "i212621165", type: "TrailRun", date: "2026-07-19T07:43:59", dist: 12008, dur: 4075, name: "Morning Carrera de senderos", hr: 149, load: 76, weight: 67 },
+      { id: "i212621188", type: "Hike", date: "2026-07-17T19:34:05", dist: 4306, dur: 5425, name: "Evening Caminata", hr: 73, load: 8, weight: 67 },
+      { id: "i212621197", type: "Run", date: "2026-07-16T20:26:31", dist: 10072, dur: 3181, name: "Night Correr", hr: 147, load: 52, weight: 67 },
+      { id: "i212621221", type: "Run", date: "2026-07-13T20:07:26", dist: 10121, dur: 3182, name: "Night Correr", hr: 145, load: 50, weight: 67 },
+      { id: "i212621242", type: "Run", date: "2026-07-11T08:40:24", dist: 10279, dur: 3242, name: "Morning Correr", hr: 143, load: 47, weight: 67 },
+      { id: "i212621261", type: "Run", date: "2026-07-10T09:07:31", dist: 9239, dur: 3560, name: "Morning Correr", hr: 138, load: 47, weight: 67 },
+      { id: "i212621280", type: "Run", date: "2026-07-07T07:23:33", dist: 10046, dur: 3099, name: "Morning Correr", hr: 145, load: 48, weight: 67 },
+      { id: "i212621298", type: "TrailRun", date: "2026-07-05T08:42:58", dist: 10008, dur: 3387, name: "Morning Carrera de senderos", hr: 135, load: 41, weight: 67 },
+      { id: "i212621317", type: "TrailRun", date: "2026-07-04T07:55:22", dist: 12431, dur: 4092, name: "Morning Carrera de senderos", hr: 153, load: 78, weight: 67 }
+    ];
+
+    const INITIAL_WELLNESS = [
+      { date: "2026-11-13", rhr: 48, hrv: 31, sleepSecs: 62880, ctl: 14.3, atl: 5.8, tag: null },
+      { date: "2026-11-14", rhr: 54, hrv: 33, sleepSecs: 65400, ctl: 15.0, atl: 10.6, tag: null },
+      { date: "2026-11-15", rhr: 51, hrv: 49, sleepSecs: 75480, ctl: 15.7, atl: 15.5, tag: null },
+      { date: "2026-11-16", rhr: 48, hrv: 46, sleepSecs: 27270, ctl: 15.4, atl: 13.4, tag: null },
+      { date: "2026-11-17", rhr: 47, hrv: 56, sleepSecs: 26040, ctl: 15.0, atl: 11.6, tag: null },
+      { date: "2026-11-18", rhr: 52, hrv: 35, sleepSecs: 26340, ctl: 14.7, atl: 10.1, tag: null },
+      { date: "2026-11-19", rhr: 53, hrv: 31, sleepSecs: 82560, ctl: 14.3, atl: 8.7, tag: null },
+      { date: "2026-11-20", rhr: 51, hrv: 38, sleepSecs: 30000, ctl: 14.0, atl: 7.6, tag: null },
+      { date: "2026-11-21", rhr: 51, hrv: 44, sleepSecs: 31140, ctl: 13.7, atl: 6.6, tag: null },
+      { date: "2026-11-22", rhr: 70, hrv: 18, sleepSecs: 24180, ctl: 13.3, atl: 5.7, tag: "Alcohol / trasnochar" },
+      { date: "2026-11-23", rhr: 53, hrv: 39, sleepSecs: 65340, ctl: 13.0, atl: 5.2, tag: null },
+      { date: "2026-11-24", rhr: 50, hrv: 39, sleepSecs: 29370, ctl: 12.7, atl: 5.2, tag: null },
+      { date: "2026-11-25", rhr: 50, hrv: 40, sleepSecs: 27180, ctl: 12.4, atl: 5.4, tag: null },
+      { date: "2026-11-26", rhr: 51, hrv: 40, sleepSecs: 26040, ctl: 12.1, atl: 4.7, tag: null },
+      { date: "2026-11-27", rhr: 52, hrv: 37, sleepSecs: 24960, ctl: 11.8, atl: 4.1, tag: null },
+      { date: "2026-11-28", rhr: 52, hrv: 39, sleepSecs: 31380, ctl: 11.6, atl: 3.5, tag: null },
+      { date: "2026-11-29", rhr: 56, hrv: 29, sleepSecs: 19620, ctl: 11.3, atl: 3.1, tag: null },
+      { date: "2026-11-30", rhr: 52, hrv: 37, sleepSecs: 24600, ctl: 11.0, atl: 2.7, tag: null },
+      { date: "2026-12-01", rhr: 50, hrv: 37, sleepSecs: 26340, ctl: 10.8, atl: 2.3, tag: null },
+      { date: "2026-12-02", rhr: 51, hrv: 38, sleepSecs: 31080, ctl: 10.5, atl: 2.0, tag: null },
+      { date: "2026-12-03", rhr: 55, hrv: 30, sleepSecs: 24540, ctl: 10.3, atl: 1.7, tag: null },
+      { date: "2026-12-04", rhr: 57, hrv: 31, sleepSecs: 15810, ctl: 10.0, atl: 1.5, tag: null },
+      { date: "2026-12-05", rhr: 52, hrv: 34, sleepSecs: 71820, ctl: 9.8, atl: 1.3, tag: null },
+      { date: "2026-12-06", rhr: 53, hrv: 36, sleepSecs: 36060, ctl: 9.6, atl: 1.1, tag: null },
+      { date: "2026-12-07", rhr: 52, hrv: 37, sleepSecs: 32340, ctl: 9.3, atl: 1.0, tag: null },
+      { date: "2026-12-08", rhr: 52, hrv: 43, sleepSecs: 31740, ctl: 9.9, atl: 5.4, tag: null },
+      { date: "2026-12-09", rhr: 50, hrv: 37, sleepSecs: 26160, ctl: 9.7, atl: 4.7, tag: null },
+      { date: "2026-12-10", rhr: 51, hrv: 41, sleepSecs: 25050, ctl: 10.0, atl: 7.1, tag: null },
+      { date: "2026-12-11", rhr: 56, hrv: 30, sleepSecs: 29520, ctl: 9.8, atl: 6.2, tag: null },
+      { date: "2026-12-12", rhr: 64, hrv: 23, sleepSecs: 27270, ctl: 9.5, atl: 5.3, tag: "Alcohol / trasnochar" },
+      { date: "2026-12-13", rhr: 55, hrv: 33, sleepSecs: 35310, ctl: 10.5, atl: 11.3, tag: null },
+      { date: "2026-12-14", rhr: 54, hrv: 31, sleepSecs: 27030, ctl: 10.2, atl: 9.8, tag: null },
+      { date: "2026-12-15", rhr: 50, hrv: 46, sleepSecs: 27180, ctl: 11.2, atl: 15.4, tag: null },
+      { date: "2026-12-16", rhr: 53, hrv: 37, sleepSecs: 28920, ctl: 10.9, atl: 13.3, tag: null },
+      { date: "2026-12-17", rhr: 51, hrv: 44, sleepSecs: 28020, ctl: 10.7, atl: 11.6, tag: null },
+      { date: "2026-12-18", rhr: 53, hrv: 34, sleepSecs: 24660, ctl: 10.4, atl: 10.0, tag: null },
+      { date: "2026-12-19", rhr: 55, hrv: 36, sleepSecs: 33660, ctl: 11.7, atl: 17.3, tag: null },
+      { date: "2026-12-20", rhr: 52, hrv: 37, sleepSecs: 33000, ctl: 11.4, atl: 15.0, tag: null },
+      { date: "2026-12-21", rhr: 52, hrv: 41, sleepSecs: 25020, ctl: 11.2, atl: 13.0, tag: null },
+      { date: "2026-12-22", rhr: 55, hrv: 33, sleepSecs: 27450, ctl: 11.3, atl: 13.6, tag: null },
+      { date: "2026-12-23", rhr: 52, hrv: 34, sleepSecs: 30180, ctl: 11.0, atl: 11.8, tag: null },
+      { date: "2026-12-24", rhr: 53, hrv: 39, sleepSecs: 34890, ctl: 10.8, atl: 10.2, tag: null },
+      { date: "2026-12-25", rhr: 60, hrv: 26, sleepSecs: 29700, ctl: 11.5, atl: 14.3, tag: "Papá Noel + 10 km" }
+    ];
+
+    const INITIAL_FEELINGS = [
+      { date: "2026-12-25", activity: "Rodaje / Trail", rpe: 5, soleo: "Verde", context: "Sueño cortado", note: "10 km completados; despertares por Papá Noel." },
+      { date: "2026-12-12", activity: "Descanso / Paseo", rpe: 2, soleo: "Verde", context: "Alcohol", note: "Salida nocturna y cervezas de más." },
+      { date: "2026-11-22", activity: "Descanso / Paseo", rpe: 2, soleo: "Ámbar", context: "Alcohol", note: "Salida nocturna; sóleo recuperándose." }
+    ];
+
+    const INITIAL_MICROCYCLE = [
+      { day: "Sáb 26 dic", plan: "Descanso activo o paseo suave (20–30 min)", focus: "Sóleo flex. suave sin rebote", done: false },
+      { day: "Dom 27 dic", plan: "Rodaje suave (45–55 min, llano/sendero fácil)", focus: "FC cómoda ~132–140 lpm", done: false },
+      { day: "Lun 28 dic", plan: "Descanso o movilidad + fuerza 15 min", focus: "Elevaciones talón rodilla flexionada", done: false },
+      { day: "Mar 29 dic", plan: "Rodaje corto / progresivo suave (35–40 min)", focus: "Calentar bien sóleo", done: false },
+      { day: "Mié 30 dic", plan: "Tenis (1 h, si te animas)", focus: "Calentar tobillo/sóleo antes", done: false },
+      { day: "Jue 31 dic", plan: "San Silvestre de Toledo (8 km)", focus: "A disfrutar, salida controlada", done: false },
+      { day: "Vie 1 ene", plan: "Descanso total", focus: "Recuperación post-carrera", done: false },
+      { day: "Sáb 2 ene", plan: "Caminata ligera o movilidad (20–30 min)", focus: "Sin impacto", done: false },
+      { day: "Dom 3 ene", plan: "Rodaje aeróbico (50–65 min)", focus: "Inicio semana 1 de enero", done: false }
+    ];
+
+    const INITIAL_RACES = [
+      { id: "prep1", title: "Carrera prep. 1 (feb/mar): 10–15 km montaña amable", note: "Validar sóleo sin forzar crono", done: false },
+      { id: "prep2", title: "Carrera prep. 2 (abril): tirada larga / desnivel", note: "Probar nutrición, calzado y bajadas", done: false }
+    ];
+
+    const STORAGE_KEYS = {
+      activities: "tv_activities_v1",
+      wellness: "tv_wellness_v1",
+      feelings: "tv_feelings_v1",
+      microcycle: "tv_microcycle_v1",
+      races: "tv_races_v1"
+    };
+
+    // =========================================================================
+    // 2. ESTADO Y PERSISTENCIA
+    // =========================================================================
+    function loadState(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : structuredClone(fallback);
+      } catch (e) {
+        return structuredClone(fallback);
+      }
+    }
+
+    let state = {
+      activities: loadState(STORAGE_KEYS.activities, INITIAL_ACTIVITIES),
+      wellness: loadState(STORAGE_KEYS.wellness, INITIAL_WELLNESS),
+      feelings: loadState(STORAGE_KEYS.feelings, INITIAL_FEELINGS),
+      microcycle: loadState(STORAGE_KEYS.microcycle, INITIAL_MICROCYCLE),
+      races: loadState(STORAGE_KEYS.races, INITIAL_RACES),
+      selectedSoleo: "Ámbar"
+    };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.activities, JSON.stringify(state.activities));
+        localStorage.setItem(STORAGE_KEYS.wellness, JSON.stringify(state.wellness));
+        localStorage.setItem(STORAGE_KEYS.feelings, JSON.stringify(state.feelings));
+        localStorage.setItem(STORAGE_KEYS.microcycle, JSON.stringify(state.microcycle));
+        localStorage.setItem(STORAGE_KEYS.races, JSON.stringify(state.races));
+      } catch (e) {
+        showToast("No se pudo guardar en localStorage.", "error");
+      }
+    }
+
+    function showToast(msg, type = "info") {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.className = "mb-4 rounded-xl px-4 py-2.5 text-xs font-semibold border transition-all " + (
+        type === "error"
+          ? "bg-rose-500/15 border-rose-500/40 text-rose-200"
+          : type === "success"
+          ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-200"
+          : "bg-amber-500/15 border-amber-400/40 text-amber-200"
+      );
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 3400);
+    }
+
+    // =========================================================================
+    // 3. LIMPIEZA Y MOTOR DE SEMÁFORO
+    // =========================================================================
+    function getValidActivities() {
+      return state.activities.filter(a => Number(a.dur || 0) >= 30);
+    }
+
+    function evaluateSemaphore() {
+      const latestW = state.wellness[state.wellness.length - 1] || { rhr: 60, hrv: 26, ctl: 11.5, atl: 14.3, tag: null };
+      const latestF = state.feelings[0] || { soleo: "Verde", context: "Sueño cortado", rpe: 5 };
+      const tsb = (latestW.ctl - latestW.atl).toFixed(1);
+
+      const exogenousSpike =
+        (latestW.rhr >= 58 || latestW.hrv <= 28) &&
+        (latestF.context === "Alcohol" || latestF.context === "Sueño cortado" || Boolean(latestW.tag));
+
+      let status = "ÁMBAR";
+      let badgeClass = "bg-amber-500/20 text-amber-300 border-amber-400/40";
+      let dotClass = "bg-amber-400";
+      let borderClass = "border-l-amber-400";
+      let title = "Descanso activo o paseo suave (20–30 min)";
+      let reasoning = "";
+
+      if (latestF.soleo === "Rojo") {
+        status = "ROJO";
+        badgeClass = "bg-rose-500/20 text-rose-200 border-rose-500/50";
+        dotClass = "bg-rose-400";
+        borderClass = "border-l-rose-500";
+        title = "Parón de impacto: descarga y cuidado del sóleo";
+        reasoning = "Señal roja en el sóleo. Suspende carrera y partidos; prioriza movilidad suave y consulta si el dolor persiste.";
+      } else if (latestF.soleo === "Ámbar" || exogenousSpike) {
+        status = "ÁMBAR";
+        reasoning = exogenousSpike
+          ? `Repunte de FC reposo (${latestW.rhr} lpm) y HRV baja (${latestW.hrv} ms) del 25 dic explicados por contexto exógeno (despertares por Papá Noel + 10 km, TSB ${tsb}). No hace falta cancelar la semana, pero hoy toca proteger el sóleo con paseo suave y rutina ligera de 15 min.`
+          : `Sóleo en ámbar con TSB ${tsb}. Recorta desnivel y evita cambios bruscos de dirección.`;
+      } else {
+        status = "VERDE";
+        badgeClass = "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
+        dotClass = "bg-emerald-400";
+        borderClass = "border-l-emerald-400";
+        title = "Rodaje aeróbico controlado (40–55 min)";
+        reasoning = `Parámetros estables y sóleo en verde (TSB ${tsb}). Mantén ritmo cómodo y cadencia limpia.`;
+      }
+
+      return { status, badgeClass, dotClass, borderClass, title, reasoning, latestW, tsb };
+    }
+
+    // =========================================================================
+    // 4. RENDERIZADO DE VISTAS
+    // =========================================================================
+    function renderToday() {
+      const ev = evaluateSemaphore();
+      const card = document.getElementById("todayCard");
+      card.className = `glass-card rounded-2xl p-4 sm:p-5 border-l-4 ${ev.borderClass}`;
+      document.getElementById("todayTitle").textContent = ev.title;
+      document.getElementById("todayReasoning").textContent = ev.reasoning;
+
+      const badge = document.getElementById("semaphoreBadge");
+      badge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${ev.badgeClass}`;
+      badge.innerHTML = `<span class="h-2.5 w-2.5 rounded-full ${ev.dotClass}"></span>${ev.status} · ${ev.status === "ÁMBAR" ? "Contexto exógeno" : "Control sóleo"}`;
+
+      document.getElementById("kpiRhr").textContent = `${ev.latestW.rhr} lpm`;
+      document.getElementById("kpiHrv").textContent = `${ev.latestW.hrv} ms`;
+      document.getElementById("kpiLoad").textContent = `${Number(ev.latestW.ctl).toFixed(1)} / ${Number(ev.latestW.atl).toFixed(1)}`;
+      const tsbEl = document.getElementById("kpiTsb");
+      tsbEl.textContent = `TSB ${ev.tsb}`;
+      tsbEl.className = `text-[10px] ${Number(ev.tsb) < 0 ? "text-rose-300" : "text-emerald-300"}`;
+    }
+
+    function renderFeelings() {
+      const list = document.getElementById("feelingsList");
+      if (!state.feelings.length) {
+        list.innerHTML = `<p class="text-xs text-slate-500">Sin registros aún.</p>`;
+        return;
+      }
+      list.innerHTML = state.feelings.map((f, idx) => {
+        const color = f.soleo === "Rojo" ? "text-rose-300 bg-rose-500/15 border-rose-500/30"
+          : f.soleo === "Ámbar" ? "text-amber-300 bg-amber-500/15 border-amber-400/30"
+          : "text-emerald-300 bg-emerald-500/15 border-emerald-500/30";
+        return `
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="font-bold text-white">${f.date}</span>
+                <span class="text-slate-400">· ${f.activity}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${color}">Sóleo ${f.soleo}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300">RPE ${f.rpe}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-sky-500/15 text-sky-300">${f.context}</span>
+              </div>
+              ${f.note ? `<p class="text-xs text-slate-400 mt-1 truncate">${f.note}</p>` : ""}
+            </div>
+            <button type="button" data-del-feeling="${idx}" class="text-[11px] text-slate-500 hover:text-rose-400 shrink-0">Borrar</button>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-del-feeling]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.delFeeling);
+          state.feelings.splice(i, 1);
+          saveState();
+          renderFeelings();
+          renderToday();
+        });
+      });
+    }
+
+    function renderMicrocycle() {
+      const container = document.getElementById("microcycleList");
+      container.innerHTML = state.microcycle.map((m, i) => `
+        <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5 flex flex-col sm:flex-row sm:items-center gap-2">
+          <label class="flex items-center gap-2 sm:w-32 shrink-0 cursor-pointer">
+            <input type="checkbox" ${m.done ? "checked" : ""} data-mc-done="${i}" class="accent-emerald-400 h-4 w-4 rounded" />
+            <span class="text-xs font-bold ${m.done ? "line-through text-slate-500" : "text-white"}">${m.day}</span>
+          </label>
+          <input type="text" value="${m.plan.replace(/"/g, "&quot;")}" data-mc-plan="${i}" class="flex-1 rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-400" />
+          <input type="text" value="${m.focus.replace(/"/g, "&quot;")}" data-mc-focus="${i}" class="sm:w-48 rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-slate-400 focus:outline-none focus:border-amber-400" />
+        </div>
+      `).join("");
+
+      container.querySelectorAll("[data-mc-done]").forEach(el => {
+        el.addEventListener("change", () => {
+          state.microcycle[Number(el.dataset.mcDone)].done = el.checked;
+          saveState();
+          renderMicrocycle();
+        });
+      });
+      container.querySelectorAll("[data-mc-plan]").forEach(el => {
+        el.addEventListener("change", () => {
+          state.microcycle[Number(el.dataset.mcPlan)].plan = el.value;
+          saveState();
+        });
+      });
+      container.querySelectorAll("[data-mc-focus]").forEach(el => {
+        el.addEventListener("change", () => {
+          state.microcycle[Number(el.dataset.mcFocus)].focus = el.value;
+          saveState();
+        });
+      });
+    }
+
+    function renderRoute() {
+      const target = new Date("2027-05-08T08:00:00");
+      const now = new Date("2026-12-26T08:00:00");
+      const days = Math.max(0, Math.ceil((target - now) / (1000 * 60 * 60 * 24)));
+      document.getElementById("countdownDays").textContent = String(days);
+
+      const box = document.getElementById("raceChecklist");
+      box.innerHTML = state.races.map((r, i) => `
+        <label class="flex items-start gap-3 rounded-xl bg-slate-900/80 border border-slate-800 p-3 cursor-pointer">
+          <input type="checkbox" ${r.done ? "checked" : ""} data-race-idx="${i}" class="mt-0.5 accent-amber-400 h-4 w-4" />
+          <div>
+            <p class="text-xs font-bold ${r.done ? "line-through text-slate-500" : "text-white"}">${r.title}</p>
+            <p class="text-[11px] text-slate-400">${r.note}</p>
+          </div>
+        </label>
+      `).join("");
+
+      box.querySelectorAll("[data-race-idx]").forEach(el => {
+        el.addEventListener("change", () => {
+          state.races[Number(el.dataset.raceIdx)].done = el.checked;
+          saveState();
+          renderRoute();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 5. GRÁFICOS CON CHART.JS
+    // =========================================================================
+    let charts = {};
+
+    function destroyCharts() {
+      Object.values(charts).forEach(c => c && c.destroy());
+      charts = {};
+    }
+
+    function getIsoWeek(dateStr) {
+      const d = new Date(dateStr + "T12:00:00");
+      const first = new Date(d.getFullYear(), 0, 1);
+      const day = Math.floor((d - first) / 86400000);
+      const wk = Math.ceil((day + first.getDay() + 1) / 7);
+      return `S${String(wk).padStart(2, "0")}`;
+    }
+
+    function renderChartsAndStats() {
+      const validActs = getValidActivities();
+      const filteredCount = state.activities.length - validActs.length;
+      const totalKm = validActs.reduce((acc, a) => acc + Number(a.dist || 0) / 1000, 0);
+
+      const w = state.wellness;
+      const avgRhr = w.length ? (w.reduce((s, x) => s + x.rhr, 0) / w.length).toFixed(1) : "0";
+      const avgHrv = w.length ? (w.reduce((s, x) => s + x.hrv, 0) / w.length).toFixed(1) : "0";
+      const sleepAnomalies = w.filter(x => Number(x.sleepSecs || 0) > 17 * 3600);
+
+      document.getElementById("statActivitiesCount").textContent = String(validActs.length);
+      document.getElementById("statFilteredNoise").textContent = `${filteredCount} micro-sesiones filtradas`;
+      document.getElementById("statTotalKm").textContent = `${totalKm.toFixed(0)} km`;
+      document.getElementById("statAvgRhr").textContent = `${avgRhr} lpm`;
+      document.getElementById("statAvgHrv").textContent = `${avgHrv} ms`;
+      document.getElementById("statSleepAnomalies").textContent = `${sleepAnomalies.length} noches >17h señaladas`;
+
+      document.getElementById("sleepAnomaliesList").innerHTML = sleepAnomalies.length
+        ? sleepAnomalies.map(x => `<span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200">${x.date} (${(x.sleepSecs / 3600).toFixed(1)} h)</span>`).join("")
+        : `<span class="text-slate-500">Ninguna anomalía detectada.</span>`;
+
+      destroyCharts();
+
+      const labels = w.map(x => x.date.slice(5));
+      const commonOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12, font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: "#94a3b8", maxTicksLimit: 8, font: { size: 10 } }, grid: { color: "rgba(148,163,184,0.1)" } },
+          y: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(148,163,184,0.1)" } }
+        }
+      };
+
+      charts.rhrHrv = new Chart(document.getElementById("chartRhrHrv"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "FC reposo (lpm)", data: w.map(x => x.rhr), borderColor: "#f59e0b", backgroundColor: "#f59e0b", tension: 0.25, pointRadius: 2 },
+            { label: "HRV (ms)", data: w.map(x => x.hrv), borderColor: "#38bdf8", backgroundColor: "#38bdf8", tension: 0.25, pointRadius: 2 }
+          ]
+        },
+        options: commonOpts
+      });
+
+      charts.load = new Chart(document.getElementById("chartLoad"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "CTL", data: w.map(x => x.ctl), borderColor: "#10b981", tension: 0.25, pointRadius: 1.5 },
+            { label: "ATL", data: w.map(x => x.atl), borderColor: "#f59e0b", tension: 0.25, pointRadius: 1.5 },
+            { label: "TSB", data: w.map(x => Number((x.ctl - x.atl).toFixed(1))), borderColor: "#a78bfa", borderDash: [4, 4], tension: 0.25, pointRadius: 1.5 }
+          ]
+        },
+        options: commonOpts
+      });
+
+      const weekMap = {};
+      validActs.forEach(a => {
+        const wk = getIsoWeek(a.date.slice(0, 10));
+        weekMap[wk] = (weekMap[wk] || 0) + Number(a.dist || 0) / 1000;
+      });
+      const wkKeys = Object.keys(weekMap).sort();
+      charts.weeklyKm = new Chart(document.getElementById("chartWeeklyKm"), {
+        type: "bar",
+        data: {
+          labels: wkKeys,
+          datasets: [{ label: "Km", data: wkKeys.map(k => Number(weekMap[k].toFixed(1))), backgroundColor: "#f59e0b", borderRadius: 6 }]
+        },
+        options: commonOpts
+      });
+
+      const typeMap = {};
+      validActs.forEach(a => { typeMap[a.type] = (typeMap[a.type] || 0) + 1; });
+      charts.disciplines = new Chart(document.getElementById("chartDisciplines"), {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(typeMap),
+          datasets: [{
+            data: Object.values(typeMap),
+            backgroundColor: ["#f59e0b", "#10b981", "#38bdf8", "#a78bfa", "#f43f5e"],
+            borderColor: "#121826",
+            borderWidth: 2
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { color: "#cbd5e1", font: { size: 11 } } } } }
+      });
+    }
+
+    // =========================================================================
+    // 6. IMPORTAR / EXPORTAR CSV Y RESUMEN PARA EL CHAT
+    // =========================================================================
+    function parseCsv(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+      return lines.slice(1).map(line => {
+        const cols = line.split(",").map(c => c.trim().replace(/^"|"$/g, ""));
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = cols[idx] ?? ""; });
+        return obj;
+      });
+    }
+
+    function exportFeelingsCsv() {
+      const rows = ["date,activity,rpe,soleo,context,note"];
+      state.feelings.forEach(f => {
+        rows.push(`${f.date},"${f.activity}",${f.rpe},${f.soleo},"${f.context}","${(f.note || "").replace(/"/g, '""')}"`);
+      });
+      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "sensaciones_coach_transvulcania.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("CSV de sensaciones exportado.", "success");
+    }
+
+    function buildChatSummary() {
+      const ev = evaluateSemaphore();
+      const lastF = state.feelings[0];
+      const pendingMicro = state.microcycle.filter(m => !m.done).slice(0, 3).map(m => `${m.day}: ${m.plan}`).join(" | ");
+      return [
+        `Resumen Coach Transvulcania (67 kg · Semáforo ${ev.status})`,
+        `- Último bienestar (25 dic): FC reposo ${ev.latestW.rhr} lpm, HRV ${ev.latestW.hrv} ms, CTL ${Number(ev.latestW.ctl).toFixed(1)}, ATL ${Number(ev.latestW.atl).toFixed(1)}, TSB ${ev.tsb}.`,
+        lastF ? `- Última sensación (${lastF.date}): ${lastF.activity}, RPE ${lastF.rpe}/10, sóleo ${lastF.soleo}, contexto ${lastF.context}${lastF.note ? ` ("${lastF.note}")` : ""}.` : "",
+        `- Próximos días: ${pendingMicro}.`,
+        `¿Ajustamos algo para la San Silvestre (8 km, 31 dic) o el sóleo?`
+      ].filter(Boolean).join("\n");
+    }
+
+    // =========================================================================
+    // 7. EVENTOS E INICIALIZACIÓN
+    // =========================================================================
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll("section[id^='view-']").forEach(sec => sec.classList.add("hidden"));
+        document.getElementById(`view-${tab}`).classList.remove("hidden");
+        document.querySelectorAll(".nav-btn").forEach(b => {
+          const active = b.dataset.tab === tab;
+          b.className = `nav-btn py-3 flex flex-col items-center justify-center gap-0.5 text-xs ${active ? "text-amber-400 font-bold" : "text-slate-400 font-medium"}`;
+        });
+        if (tab === "graficos") renderChartsAndStats();
+      });
+    });
+
+    const rpeInput = document.getElementById("fRpe");
+    rpeInput.addEventListener("input", () => {
+      document.getElementById("rpeValueLabel").textContent = `${rpeInput.value} / 10`;
+    });
+
+    document.querySelectorAll(".soleo-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.selectedSoleo = btn.dataset.soleo;
+        document.querySelectorAll(".soleo-btn").forEach(b => b.classList.remove("ring-2", "ring-amber-400/50", "ring-emerald-400/50", "ring-rose-400/50"));
+        btn.classList.add("ring-2", state.selectedSoleo === "Verde" ? "ring-emerald-400/50" : state.selectedSoleo === "Rojo" ? "ring-rose-400/50" : "ring-amber-400/50");
+      });
+    });
+
+    document.getElementById("feelingForm").addEventListener("submit", e => {
+      e.preventDefault();
+      state.feelings.unshift({
+        date: document.getElementById("fDate").value || "2026-12-26",
+        activity: document.getElementById("fActivity").value,
+        context: document.getElementById("fContext").value,
+        rpe: Number(document.getElementById("fRpe").value),
+        soleo: state.selectedSoleo,
+        note: document.getElementById("fNote").value.trim()
+      });
+      saveState();
+      document.getElementById("fNote").value = "";
+      renderFeelings();
+      renderToday();
+      showToast("Sensación guardada y semáforo actualizado.", "success");
+    });
+
+    document.getElementById("btnAddSession").addEventListener("click", () => {
+      state.microcycle.push({ day: "Nuevo día", plan: "Rodaje suave o movilidad", focus: "Control sóleo", done: false });
+      saveState();
+      renderMicrocycle();
+    });
+
+    document.getElementById("btnExportFeelings").addEventListener("click", exportFeelingsCsv);
+
+    document.getElementById("inputFeelingsCsv").addEventListener("change", e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const rows = parseCsv(String(reader.result || ""));
+          if (!rows.length) return showToast("CSV de sensaciones vacío.", "error");
+          state.feelings = rows.map(r => ({
+            date: r.date || "2026-12-26",
+            activity: r.activity || "Rodaje / Trail",
+            rpe: Number(r.rpe || 5),
+            soleo: r.soleo || "Verde",
+            context: r.context || "Normal",
+            note: r.note || ""
+          }));
+          saveState();
+          renderFeelings();
+          renderToday();
+          showToast(`Importadas ${state.feelings.length} sensaciones.`, "success");
+        } catch (err) {
+          showToast("Error al leer CSV de sensaciones.", "error");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("inputActivitiesCsv").addEventListener("change", e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const rows = parseCsv(String(reader.result || ""));
+          if (!rows.length) return showToast("CSV de actividades vacío.", "error");
+          state.activities = rows.map((r, i) => ({
+            id: r.id || `imp_${i}`,
+            type: r.type || r.Tipo || "Run",
+            date: r.start_date_local || r.Fecha || "2026-12-25T10:00:00",
+            dist: Number(r.distance || r.Distancia || 0),
+            dur: Number(r.moving_time || r["Tiempo en movimiento"] || 0),
+            name: r.name || r.Nombre || "Actividad",
+            hr: Number(r.average_heartrate || r["FC media"] || 0),
+            load: Number(r.icu_training_load || r.Carga || 0),
+            weight: Number(r.weight || r.Peso || 67)
+          }));
+          saveState();
+          renderChartsAndStats();
+          showToast(`Importadas ${state.activities.length} actividades.`, "success");
+        } catch (err) {
+          showToast("Error al leer CSV de actividades.", "error");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("inputWellnessCsv").addEventListener("change", e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const rows = parseCsv(String(reader.result || ""));
+          const parsed = rows
+            .filter(r => r.restingHR !== "" && r.hrv !== "")
+            .map(r => ({
+              date: r.date,
+              rhr: Number(r.restingHR),
+              hrv: Number(r.hrv),
+              sleepSecs: Number(r.sleepSecs || 0),
+              ctl: Number(r.ctl || 0),
+              atl: Number(r.atl || 0),
+              tag: null
+            }));
+          if (!parsed.length) return showToast("No se encontraron filas válidas de bienestar.", "error");
+          state.wellness = parsed.sort((a, b) => a.date.localeCompare(b.date));
+          saveState();
+          renderToday();
+          renderChartsAndStats();
+          showToast(`Importados ${parsed.length} días de bienestar.`, "success");
+        } catch (err) {
+          showToast("Error al leer CSV de bienestar.", "error");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("btnCopySummary").addEventListener("click", () => {
+      const text = buildChatSummary();
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Resumen copiado listo para pegar en el chat.", "success");
+      } catch (e) {
+        showToast("No se pudo copiar automáticamente.", "error");
+      }
+      document.body.removeChild(ta);
+    });
+
+    document.getElementById("btnResetDemo").addEventListener("click", () => {
+      Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
+      state = {
+        activities: structuredClone(INITIAL_ACTIVITIES),
+        wellness: structuredClone(INITIAL_WELLNESS),
+        feelings: structuredClone(INITIAL_FEELINGS),
+        microcycle: structuredClone(INITIAL_MICROCYCLE),
+        races: structuredClone(INITIAL_RACES),
+        selectedSoleo: "Ámbar"
+      };
+      renderToday();
+      renderFeelings();
+      renderMicrocycle();
+      renderRoute();
+      if (!document.getElementById("view-graficos").classList.contains("hidden")) renderChartsAndStats();
+      showToast("Datos iniciales restaurados.", "info");
+    });
+
+    // Arranque inicial
+    renderToday();
+    renderFeelings();
+    renderMicrocycle();
+    renderRoute();
+  </script>
+</body>
+</html>

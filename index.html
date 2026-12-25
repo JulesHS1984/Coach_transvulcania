@@ -207,16 +207,27 @@
         <div class="mt-4 pt-3 border-t border-slate-800">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <div>
-              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Fuerza diaria 15 min (independiente)</h4>
+              <div class="flex items-center gap-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Fuerza diaria 15 min (independiente)</h4>
+                <span id="strengthSemaphoreBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-amber-500/15 border-amber-400/40 text-amber-300">
+                  Sóleo: control
+                </span>
+              </div>
               <p class="text-[11px] text-slate-400">Flexiones, sentadillas, tríceps y planchas · No altera el ATL/TSB de carrera.</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <input id="dailyStrengthDate" type="date" value="2026-12-26" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-white" />
+              <select id="dailyStrengthFocus" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-white focus:outline-none focus:border-emerald-400">
+                <option value="General / mixta">General / mixta</option>
+                <option value="Tren superior">Tren superior</option>
+                <option value="Sóleo">Sóleo</option>
+              </select>
               <button id="btnToggleDailyStrength" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-500/15 border-emerald-500/40 text-emerald-300">
                 Marcar completada
               </button>
             </div>
           </div>
+          <p id="strengthGuidance" class="text-[11px] text-slate-300 mb-2 rounded-lg bg-slate-900/70 border border-slate-800/80 px-2.5 py-1.5"></p>
           <div id="dailyStrengthList" class="flex flex-wrap gap-1.5"></div>
         </div>
 
@@ -530,8 +541,8 @@
     ];
 
     const INITIAL_DAILY_STRENGTH = {
-      "2026-12-25": true,
-      "2026-12-24": true
+      "2026-12-25": { done: true, focus: "General / mixta" },
+      "2026-12-24": { done: true, focus: "Sóleo" }
     };
 
     const INITIAL_MICROCYCLE = [
@@ -555,7 +566,7 @@
       activities: "tv_activities_v1",
       wellness: "tv_wellness_v1",
       feelings: "tv_feelings_v2",
-      dailyStrength: "tv_daily_strength_v1",
+      dailyStrength: "tv_daily_strength_v2",
       microcycle: "tv_microcycle_v1",
       races: "tv_races_v1"
     };
@@ -563,10 +574,28 @@
     // =========================================================================
     // 2. ESTADO Y PERSISTENCIA
     // =========================================================================
+    function normalizeDailyStrengthMap(rawMap) {
+      if (!rawMap || typeof rawMap !== "object") return {};
+      const out = {};
+      Object.entries(rawMap).forEach(([date, val]) => {
+        if (typeof val === "boolean") {
+          out[date] = { done: val, focus: "General / mixta" };
+        } else if (val && typeof val === "object") {
+          out[date] = {
+            done: Boolean(val.done),
+            focus: val.focus || "General / mixta"
+          };
+        }
+      });
+      return out;
+    }
+
     function loadState(key, fallback) {
       try {
         const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : structuredClone(fallback);
+        if (!raw) return structuredClone(fallback);
+        const parsed = JSON.parse(raw);
+        return key === STORAGE_KEYS.dailyStrength ? normalizeDailyStrengthMap(parsed) : parsed;
       } catch (e) {
         return structuredClone(fallback);
       }
@@ -636,7 +665,44 @@
       const hasLegGym = dayItems.some(f => f.activity === "Gimnasio fuerza" && f.gymSubtype === "Piernas");
       const hasUpperGym = dayItems.some(f => f.activity === "Gimnasio fuerza" && f.gymSubtype === "Tren superior");
       const hasMatch = dayItems.some(f => f.context === "Partido" || f.activity === "Tenis" || f.activity === "Baloncesto");
-      return { dayItems, totalLoad, hasLegGym, hasUpperGym, hasMatch };
+      const strengthEntry = state.dailyStrength[dateStr];
+      const strengthDone = Boolean(strengthEntry?.done);
+      const strengthFocus = strengthEntry?.focus || "General / mixta";
+      return { dayItems, totalLoad, hasLegGym, hasUpperGym, hasMatch, strengthDone, strengthFocus };
+    }
+
+    function evaluateStrengthSemaphore(dateStr, latestSoleo) {
+      const dayInfo = getDailyTotals(dateStr);
+      const focus = document.getElementById("dailyStrengthFocus")?.value || dayInfo.strengthFocus;
+
+      if (latestSoleo === "Rojo") {
+        return {
+          label: "Sóleo: ROJO · Solo tren superior",
+          badgeClass: "bg-rose-500/20 text-rose-200 border-rose-500/50",
+          guidance: "Con sóleo en Rojo, evita carga de sóleo y piernas; si haces 15 min, que sea Tren superior."
+        };
+      }
+      if (focus === "Sóleo" && (latestSoleo === "Ámbar" || dayInfo.hasMatch || dayInfo.hasLegGym)) {
+        return {
+          label: "Sóleo: ÁMBAR · Dosis mínima",
+          badgeClass: "bg-amber-500/20 text-amber-300 border-amber-400/40",
+          guidance: "Enfoque Sóleo con precaución: haz isométricos/elevaciones suaves sin rebote ni fatiga al fallo."
+        };
+      }
+      if (focus === "Tren superior") {
+        return {
+          label: "Sóleo: VERDE · Sin impacto",
+          badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+          guidance: "Fuerza de tren superior (flexiones, tríceps, planchas): no suma estrés al sóleo."
+        };
+      }
+      return {
+        label: `Sóleo: ${latestSoleo.toUpperCase()} · Controlado`,
+        badgeClass: latestSoleo === "Ámbar"
+          ? "bg-amber-500/15 text-amber-300 border-amber-400/30"
+          : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+        guidance: "Mantén técnica limpia; si notas tirantez al bajar el talón, cambia a Tren superior."
+      };
     }
 
     function evaluateSemaphore() {
@@ -717,10 +783,27 @@
 
     function renderDailyStrength() {
       const dateInput = document.getElementById("dailyStrengthDate");
+      const focusSelect = document.getElementById("dailyStrengthFocus");
       const btn = document.getElementById("btnToggleDailyStrength");
       const list = document.getElementById("dailyStrengthList");
+      const badge = document.getElementById("strengthSemaphoreBadge");
+      const guidance = document.getElementById("strengthGuidance");
+
       const curDate = dateInput.value || "2026-12-26";
-      const done = Boolean(state.dailyStrength[curDate]);
+      const entry = state.dailyStrength[curDate] || { done: false, focus: "General / mixta" };
+      const done = Boolean(entry.done);
+
+      if (focusSelect && document.activeElement !== focusSelect) {
+        focusSelect.value = entry.focus || "General / mixta";
+      }
+
+      const sortedFeelings = [...state.feelings].sort((a, b) => `${b.date} ${b.time || "00:00"}`.localeCompare(`${a.date} ${a.time || "00:00"}`));
+      const latestSoleo = sortedFeelings[0]?.soleo || "Ámbar";
+      const sSem = evaluateStrengthSemaphore(curDate, latestSoleo);
+
+      badge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold border ${sSem.badgeClass}`;
+      badge.textContent = sSem.label;
+      guidance.textContent = sSem.guidance;
 
       btn.textContent = done ? "Completada ✓" : "Marcar completada";
       btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
@@ -731,9 +814,9 @@
 
       const entries = Object.entries(state.dailyStrength).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
       list.innerHTML = entries.length
-        ? entries.map(([d, ok]) => `
-            <span class="px-2 py-0.5 rounded-full text-[11px] border ${ok ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-200" : "bg-slate-800 border-slate-700 text-slate-400"}">
-              ${d} · ${ok ? "15 min ✓" : "pendiente"}
+        ? entries.map(([d, info]) => `
+            <span class="px-2 py-0.5 rounded-full text-[11px] border ${info.done ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-200" : "bg-slate-800 border-slate-700 text-slate-400"}">
+              ${d} · ${info.focus || "General / mixta"} · ${info.done ? "15 min ✓" : "pendiente"}
             </span>
           `).join("")
         : `<span class="text-[11px] text-slate-500">Sin marcas de fuerza diaria aún.</span>`;
@@ -756,15 +839,17 @@
       list.innerHTML = dates.map(date => {
         const items = groups[date].sort((a, b) => (b.time || "00:00").localeCompare(a.time || "00:00"));
         const dayLoad = items.reduce((s, x) => s + getDefaultActivityLoad(x), 0);
-        const strengthDone = Boolean(state.dailyStrength[date]);
+        const strengthEntry = state.dailyStrength[date];
+        const strengthDone = Boolean(strengthEntry?.done);
+        const strengthFocus = strengthEntry?.focus || "General / mixta";
 
         return `
           <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-1.5">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-extrabold text-white">${date}</span>
                 <span class="text-[11px] text-slate-400">${items.length} ${items.length === 1 ? "sesión" : "sesiones"}</span>
-                ${strengthDone ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Fuerza 15m ✓</span>` : ""}
+                ${strengthDone ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Fuerza 15m (${strengthFocus}) ✓</span>` : ""}
               </div>
               <span class="text-[11px] font-bold text-amber-400">Carga día: ${dayLoad}</span>
             </div>
@@ -994,9 +1079,10 @@
     }
 
     function exportFeelingsCsv() {
-      const rows = ["id,date,time,activity,gymSubtype,load,rpe,soleo,context,note"];
+      const rows = ["id,date,time,activity,gymSubtype,load,rpe,soleo,context,note,dailyStrengthDone,dailyStrengthFocus"];
       state.feelings.forEach(f => {
-        rows.push(`${f.id || ""},${f.date},${f.time || "00:00"},"${f.activity}","${f.gymSubtype || ""}",${getDefaultActivityLoad(f)},${f.rpe},${f.soleo},"${f.context}","${(f.note || "").replace(/"/g, '""')}"`);
+        const st = state.dailyStrength[f.date] || { done: false, focus: "General / mixta" };
+        rows.push(`${f.id || ""},${f.date},${f.time || "00:00"},"${f.activity}","${f.gymSubtype || ""}",${getDefaultActivityLoad(f)},${f.rpe},${f.soleo},"${f.context}","${(f.note || "").replace(/"/g, '""')}",${Boolean(st.done)},"${st.focus || "General / mixta"}"`);
       });
       const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -1014,12 +1100,19 @@
       const lastF = sorted[0];
       const latestDate = lastF?.date || "2026-12-25";
       const dayInfo = getDailyTotals(latestDate);
-      const strengthDone = Boolean(state.dailyStrength[latestDate]);
+      const strengthSummary = dayInfo.strengthDone ? `sí (${dayInfo.strengthFocus})` : "no";
+      const recentStrength = Object.entries(state.dailyStrength)
+        .filter(([, v]) => v?.done)
+        .sort((a, b) => b[0].localeCompare(a[0]))
+        .slice(0, 3)
+        .map(([d, v]) => `${d}: ${v.focus}`)
+        .join(", ");
       const pendingMicro = state.microcycle.filter(m => !m.done).slice(0, 3).map(m => `${m.day}: ${m.plan}`).join(" | ");
       return [
         `Resumen Coach Transvulcania (67 kg · Semáforo ${ev.status})`,
         `- Último bienestar (25 dic): FC reposo ${ev.latestW.rhr} lpm, HRV ${ev.latestW.hrv} ms, CTL ${Number(ev.latestW.ctl).toFixed(1)}, ATL ${Number(ev.latestW.atl).toFixed(1)}, TSB ${ev.tsb}.`,
-        `- Sesiones del ${latestDate} (${dayInfo.dayItems.length} reg., carga total ${dayInfo.totalLoad}, fuerza 15m: ${strengthDone ? "sí" : "no"}).`,
+        `- Sesiones del ${latestDate} (${dayInfo.dayItems.length} reg., carga total ${dayInfo.totalLoad}, fuerza 15m: ${strengthSummary}).`,
+        recentStrength ? `- Últimas fuerzas 15m: ${recentStrength}.` : "",
         lastF ? `- Última sesión (${lastF.time || "--:--"}): ${lastF.activity}${lastF.gymSubtype ? ` [${lastF.gymSubtype}]` : ""}, RPE ${lastF.rpe}/10, sóleo ${lastF.soleo}, contexto ${lastF.context}${lastF.note ? ` ("${lastF.note}")` : ""}.` : "",
         `- Próximos días: ${pendingMicro}.`,
         `¿Ajustamos algo para la San Silvestre (8 km, 31 dic) o el sóleo?`
@@ -1094,11 +1187,25 @@
 
     document.getElementById("btnToggleDailyStrength").addEventListener("click", () => {
       const curDate = document.getElementById("dailyStrengthDate").value || "2026-12-26";
-      state.dailyStrength[curDate] = !state.dailyStrength[curDate];
+      const focus = document.getElementById("dailyStrengthFocus").value || "General / mixta";
+      const prev = state.dailyStrength[curDate] || { done: false, focus };
+      const nextDone = !prev.done;
+      state.dailyStrength[curDate] = { done: nextDone, focus };
       saveState();
       renderDailyStrength();
       renderFeelings();
-      showToast(`Fuerza 15 min (${curDate}) ${state.dailyStrength[curDate] ? "marcada" : "desmarcada"}.`, "success");
+      showToast(`Fuerza 15 min (${curDate} · ${focus}) ${nextDone ? "marcada" : "desmarcada"}.`, "success");
+    });
+
+    document.getElementById("dailyStrengthDate").addEventListener("change", renderDailyStrength);
+    document.getElementById("dailyStrengthFocus").addEventListener("change", () => {
+      const curDate = document.getElementById("dailyStrengthDate").value || "2026-12-26";
+      const focus = document.getElementById("dailyStrengthFocus").value || "General / mixta";
+      if (state.dailyStrength[curDate]) {
+        state.dailyStrength[curDate].focus = focus;
+        saveState();
+      }
+      renderDailyStrength();
     });
 
     document.getElementById("dailyStrengthDate").addEventListener("change", renderDailyStrength);
@@ -1131,7 +1238,16 @@
             context: r.context || "Normal",
             note: r.note || ""
           }));
+          rows.forEach(r => {
+            if (r.date && (r.dailyStrengthDone === "true" || r.dailyStrengthFocus)) {
+              state.dailyStrength[r.date] = {
+                done: r.dailyStrengthDone === "true",
+                focus: r.dailyStrengthFocus || "General / mixta"
+              };
+            }
+          });
           saveState();
+          renderDailyStrength();
           renderFeelings();
           renderToday();
           showToast(`Importadas ${state.feelings.length} sesiones.`, "success");

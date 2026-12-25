@@ -136,6 +136,10 @@
               <input id="fDate" type="date" value="2026-12-26" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
             </div>
             <div>
+              <label class="block text-xs text-slate-400 mb-1" for="fTime">Hora (HH:MM)</label>
+              <input id="fTime" type="time" value="10:00" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400" />
+            </div>
+            <div>
               <label class="block text-xs text-slate-400 mb-1" for="fActivity">Actividad</label>
               <select id="fActivity" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
                 <option value="Descanso / Paseo">Descanso / Paseo</option>
@@ -143,8 +147,22 @@
                 <option value="Carrera (San Silvestre)">Carrera (San Silvestre)</option>
                 <option value="Tenis">Tenis</option>
                 <option value="Baloncesto">Baloncesto</option>
-                <option value="Fuerza 15 min">Fuerza 15 min</option>
+                <option value="Gimnasio fuerza">Gimnasio fuerza</option>
               </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div id="gymSubtypeWrap" class="hidden">
+              <label class="block text-xs text-slate-400 mb-1" for="fGymSubtype">Subtipo gimnasio *</label>
+              <select id="fGymSubtype" class="w-full rounded-xl bg-slate-900 border border-amber-400/60 px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                <option value="Tren superior">Tren superior</option>
+                <option value="Piernas">Piernas</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1" for="fLoad">Carga estimada (opcional)</label>
+              <input id="fLoad" type="number" min="0" max="300" step="1" placeholder="Ej. 25" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400" />
             </div>
             <div>
               <label class="block text-xs text-slate-400 mb-1" for="fContext">Contexto</label>
@@ -181,14 +199,31 @@
           </div>
 
           <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">
-            Guardar registro y recalcular semáforo
+            Guardar sesión y recalcular semáforo
           </button>
         </form>
 
-        <!-- Últimos registros guardados -->
+        <!-- Bloque independiente: Fuerza diaria 15 min -->
+        <div class="mt-4 pt-3 border-t border-slate-800">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Fuerza diaria 15 min (independiente)</h4>
+              <p class="text-[11px] text-slate-400">Flexiones, sentadillas, tríceps y planchas · No altera el ATL/TSB de carrera.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="dailyStrengthDate" type="date" value="2026-12-26" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-xs text-white" />
+              <button id="btnToggleDailyStrength" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-500/15 border-emerald-500/40 text-emerald-300">
+                Marcar completada
+              </button>
+            </div>
+          </div>
+          <div id="dailyStrengthList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Últimos registros guardados (agrupados por fecha, multi-actividad) -->
         <div class="mt-4 pt-3 border-t border-slate-800">
           <div class="flex items-center justify-between mb-2">
-            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Historial de sensaciones</h4>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Historial agrupado por fecha</h4>
             <div class="flex items-center gap-2">
               <button id="btnExportFeelings" type="button" class="text-[11px] text-sky-400 hover:underline">Exportar CSV</button>
               <label class="text-[11px] text-amber-400 hover:underline cursor-pointer">
@@ -197,7 +232,7 @@
               </label>
             </div>
           </div>
-          <div id="feelingsList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+          <div id="feelingsList" class="space-y-2.5 max-h-64 overflow-y-auto pr-1"></div>
         </div>
       </article>
 
@@ -489,10 +524,15 @@
     ];
 
     const INITIAL_FEELINGS = [
-      { date: "2026-12-25", activity: "Rodaje / Trail", rpe: 5, soleo: "Verde", context: "Sueño cortado", note: "10 km completados; despertares por Papá Noel." },
-      { date: "2026-12-12", activity: "Descanso / Paseo", rpe: 2, soleo: "Verde", context: "Alcohol", note: "Salida nocturna y cervezas de más." },
-      { date: "2026-11-22", activity: "Descanso / Paseo", rpe: 2, soleo: "Ámbar", context: "Alcohol", note: "Salida nocturna; sóleo recuperándose." }
+      { id: "f_20261225_1216", date: "2026-12-25", time: "12:16", activity: "Rodaje / Trail", gymSubtype: null, load: 41, rpe: 5, soleo: "Verde", context: "Sueño cortado", note: "10 km completados; despertares por Papá Noel." },
+      { id: "f_20261212_2100", date: "2026-12-12", time: "21:00", activity: "Descanso / Paseo", gymSubtype: null, load: 0, rpe: 2, soleo: "Verde", context: "Alcohol", note: "Salida nocturna y cervezas de más." },
+      { id: "f_20261122_2100", date: "2026-11-22", time: "21:00", activity: "Descanso / Paseo", gymSubtype: null, load: 0, rpe: 2, soleo: "Ámbar", context: "Alcohol", note: "Salida nocturna; sóleo recuperándose." }
     ];
+
+    const INITIAL_DAILY_STRENGTH = {
+      "2026-12-25": true,
+      "2026-12-24": true
+    };
 
     const INITIAL_MICROCYCLE = [
       { day: "Sáb 26 dic", plan: "Descanso activo o paseo suave (20–30 min)", focus: "Sóleo flex. suave sin rebote", done: false },
@@ -514,7 +554,8 @@
     const STORAGE_KEYS = {
       activities: "tv_activities_v1",
       wellness: "tv_wellness_v1",
-      feelings: "tv_feelings_v1",
+      feelings: "tv_feelings_v2",
+      dailyStrength: "tv_daily_strength_v1",
       microcycle: "tv_microcycle_v1",
       races: "tv_races_v1"
     };
@@ -535,6 +576,7 @@
       activities: loadState(STORAGE_KEYS.activities, INITIAL_ACTIVITIES),
       wellness: loadState(STORAGE_KEYS.wellness, INITIAL_WELLNESS),
       feelings: loadState(STORAGE_KEYS.feelings, INITIAL_FEELINGS),
+      dailyStrength: loadState(STORAGE_KEYS.dailyStrength, INITIAL_DAILY_STRENGTH),
       microcycle: loadState(STORAGE_KEYS.microcycle, INITIAL_MICROCYCLE),
       races: loadState(STORAGE_KEYS.races, INITIAL_RACES),
       selectedSoleo: "Ámbar"
@@ -545,6 +587,7 @@
         localStorage.setItem(STORAGE_KEYS.activities, JSON.stringify(state.activities));
         localStorage.setItem(STORAGE_KEYS.wellness, JSON.stringify(state.wellness));
         localStorage.setItem(STORAGE_KEYS.feelings, JSON.stringify(state.feelings));
+        localStorage.setItem(STORAGE_KEYS.dailyStrength, JSON.stringify(state.dailyStrength));
         localStorage.setItem(STORAGE_KEYS.microcycle, JSON.stringify(state.microcycle));
         localStorage.setItem(STORAGE_KEYS.races, JSON.stringify(state.races));
       } catch (e) {
@@ -574,14 +617,45 @@
       return state.activities.filter(a => Number(a.dur || 0) >= 30);
     }
 
+    function getDefaultActivityLoad(item) {
+      if (item.load !== undefined && item.load !== null && item.load !== "" && !Number.isNaN(Number(item.load))) {
+        return Number(item.load);
+      }
+      if (item.activity === "Gimnasio fuerza") {
+        return item.gymSubtype === "Piernas" ? 28 : 12;
+      }
+      if (item.activity === "Tenis" || item.activity === "Baloncesto") return 40;
+      if (item.activity === "Carrera (San Silvestre)") return 45;
+      if (item.activity === "Rodaje / Trail") return 35;
+      return 0;
+    }
+
+    function getDailyTotals(dateStr) {
+      const dayItems = state.feelings.filter(f => f.date === dateStr);
+      const totalLoad = dayItems.reduce((sum, f) => sum + getDefaultActivityLoad(f), 0);
+      const hasLegGym = dayItems.some(f => f.activity === "Gimnasio fuerza" && f.gymSubtype === "Piernas");
+      const hasUpperGym = dayItems.some(f => f.activity === "Gimnasio fuerza" && f.gymSubtype === "Tren superior");
+      const hasMatch = dayItems.some(f => f.context === "Partido" || f.activity === "Tenis" || f.activity === "Baloncesto");
+      return { dayItems, totalLoad, hasLegGym, hasUpperGym, hasMatch };
+    }
+
     function evaluateSemaphore() {
       const latestW = state.wellness[state.wellness.length - 1] || { rhr: 60, hrv: 26, ctl: 11.5, atl: 14.3, tag: null };
-      const latestF = state.feelings[0] || { soleo: "Verde", context: "Sueño cortado", rpe: 5 };
+      const sortedFeelings = [...state.feelings].sort((a, b) => `${b.date} ${b.time || "00:00"}`.localeCompare(`${a.date} ${a.time || "00:00"}`));
+      const latestF = sortedFeelings[0] || { date: "2026-12-25", soleo: "Verde", context: "Sueño cortado", rpe: 5, activity: "Rodaje / Trail", gymSubtype: null };
       const tsb = (latestW.ctl - latestW.atl).toFixed(1);
+
+      const targetDate = document.getElementById("fDate")?.value || "2026-12-26";
+      const dayInfo = getDailyTotals(latestF.date);
+      const upcomingInfo = getDailyTotals(targetDate);
 
       const exogenousSpike =
         (latestW.rhr >= 58 || latestW.hrv <= 28) &&
         (latestF.context === "Alcohol" || latestF.context === "Sueño cortado" || Boolean(latestW.tag));
+
+      const legGymPrecaution =
+        (dayInfo.hasLegGym || upcomingInfo.hasLegGym) &&
+        (latestF.soleo === "Ámbar" || dayInfo.hasMatch || upcomingInfo.hasMatch);
 
       let status = "ÁMBAR";
       let badgeClass = "bg-amber-500/20 text-amber-300 border-amber-400/40";
@@ -596,22 +670,27 @@
         dotClass = "bg-rose-400";
         borderClass = "border-l-rose-500";
         title = "Parón de impacto: descarga y cuidado del sóleo";
-        reasoning = "Señal roja en el sóleo. Suspende carrera y partidos; prioriza movilidad suave y consulta si el dolor persiste.";
-      } else if (latestF.soleo === "Ámbar" || exogenousSpike) {
+        reasoning = "Señal roja en el sóleo. Suspende carrera, gimnasio de piernas y partidos; prioriza movilidad suave.";
+      } else if (latestF.soleo === "Ámbar" || exogenousSpike || legGymPrecaution) {
         status = "ÁMBAR";
-        reasoning = exogenousSpike
-          ? `Repunte de FC reposo (${latestW.rhr} lpm) y HRV baja (${latestW.hrv} ms) del 25 dic explicados por contexto exógeno (despertares por Papá Noel + 10 km, TSB ${tsb}). No hace falta cancelar la semana, pero hoy toca proteger el sóleo con paseo suave y rutina ligera de 15 min.`
-          : `Sóleo en ámbar con TSB ${tsb}. Recorta desnivel y evita cambios bruscos de dirección.`;
+        if (legGymPrecaution) {
+          title = "Precaución neuromuscular: proteger tren inferior y sóleo";
+          reasoning = `Gimnasio de piernas detectado con sóleo en ${latestF.soleo} o partido/tirada cercana (carga acumulada del último día: ${dayInfo.totalLoad}). Evita cambios bruscos o sprints; el tren superior no penaliza el sóleo.`;
+        } else if (exogenousSpike) {
+          reasoning = `Repunte de FC reposo (${latestW.rhr} lpm) y HRV baja (${latestW.hrv} ms) del 25 dic explicados por contexto exógeno (despertares por Papá Noel + 10 km, TSB ${tsb}). Carga del día: ${dayInfo.totalLoad}. Hoy toca proteger el sóleo con paseo suave.`;
+        } else {
+          reasoning = `Sóleo en ámbar con TSB ${tsb} (carga del día: ${dayInfo.totalLoad}). Recorta desnivel y evita bajadas rápidas.`;
+        }
       } else {
         status = "VERDE";
         badgeClass = "bg-emerald-500/20 text-emerald-300 border-emerald-500/40";
         dotClass = "bg-emerald-400";
         borderClass = "border-l-emerald-400";
         title = "Rodaje aeróbico controlado (40–55 min)";
-        reasoning = `Parámetros estables y sóleo en verde (TSB ${tsb}). Mantén ritmo cómodo y cadencia limpia.`;
+        reasoning = `Parámetros estables y sóleo en verde (TSB ${tsb}, carga del día: ${dayInfo.totalLoad}${dayInfo.hasUpperGym ? ", tren superior sin impacto en sóleo" : ""}).`;
       }
 
-      return { status, badgeClass, dotClass, borderClass, title, reasoning, latestW, tsb };
+      return { status, badgeClass, dotClass, borderClass, title, reasoning, latestW, tsb, dayInfo };
     }
 
     // =========================================================================
@@ -626,7 +705,7 @@
 
       const badge = document.getElementById("semaphoreBadge");
       badge.className = `inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${ev.badgeClass}`;
-      badge.innerHTML = `<span class="h-2.5 w-2.5 rounded-full ${ev.dotClass}"></span>${ev.status} · ${ev.status === "ÁMBAR" ? "Contexto exógeno" : "Control sóleo"}`;
+      badge.innerHTML = `<span class="h-2.5 w-2.5 rounded-full ${ev.dotClass}"></span>${ev.status} · Carga día ${ev.dayInfo.totalLoad}`;
 
       document.getElementById("kpiRhr").textContent = `${ev.latestW.rhr} lpm`;
       document.getElementById("kpiHrv").textContent = `${ev.latestW.hrv} ms`;
@@ -636,37 +715,92 @@
       tsbEl.className = `text-[10px] ${Number(ev.tsb) < 0 ? "text-rose-300" : "text-emerald-300"}`;
     }
 
+    function renderDailyStrength() {
+      const dateInput = document.getElementById("dailyStrengthDate");
+      const btn = document.getElementById("btnToggleDailyStrength");
+      const list = document.getElementById("dailyStrengthList");
+      const curDate = dateInput.value || "2026-12-26";
+      const done = Boolean(state.dailyStrength[curDate]);
+
+      btn.textContent = done ? "Completada ✓" : "Marcar completada";
+      btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+        done
+          ? "bg-emerald-500 text-slate-950 border-emerald-400"
+          : "bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25"
+      }`;
+
+      const entries = Object.entries(state.dailyStrength).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
+      list.innerHTML = entries.length
+        ? entries.map(([d, ok]) => `
+            <span class="px-2 py-0.5 rounded-full text-[11px] border ${ok ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-200" : "bg-slate-800 border-slate-700 text-slate-400"}">
+              ${d} · ${ok ? "15 min ✓" : "pendiente"}
+            </span>
+          `).join("")
+        : `<span class="text-[11px] text-slate-500">Sin marcas de fuerza diaria aún.</span>`;
+    }
+
     function renderFeelings() {
       const list = document.getElementById("feelingsList");
       if (!state.feelings.length) {
         list.innerHTML = `<p class="text-xs text-slate-500">Sin registros aún.</p>`;
         return;
       }
-      list.innerHTML = state.feelings.map((f, idx) => {
-        const color = f.soleo === "Rojo" ? "text-rose-300 bg-rose-500/15 border-rose-500/30"
-          : f.soleo === "Ámbar" ? "text-amber-300 bg-amber-500/15 border-amber-400/30"
-          : "text-emerald-300 bg-emerald-500/15 border-emerald-500/30";
+
+      const groups = {};
+      state.feelings.forEach(f => {
+        if (!groups[f.date]) groups[f.date] = [];
+        groups[f.date].push(f);
+      });
+
+      const dates = Object.keys(groups).sort((a, b) => b.localeCompare(a));
+      list.innerHTML = dates.map(date => {
+        const items = groups[date].sort((a, b) => (b.time || "00:00").localeCompare(a.time || "00:00"));
+        const dayLoad = items.reduce((s, x) => s + getDefaultActivityLoad(x), 0);
+        const strengthDone = Boolean(state.dailyStrength[date]);
+
         return `
-          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5 flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                <span class="font-bold text-white">${f.date}</span>
-                <span class="text-slate-400">· ${f.activity}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${color}">Sóleo ${f.soleo}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300">RPE ${f.rpe}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-sky-500/15 text-sky-300">${f.context}</span>
+          <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold text-white">${date}</span>
+                <span class="text-[11px] text-slate-400">${items.length} ${items.length === 1 ? "sesión" : "sesiones"}</span>
+                ${strengthDone ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Fuerza 15m ✓</span>` : ""}
               </div>
-              ${f.note ? `<p class="text-xs text-slate-400 mt-1 truncate">${f.note}</p>` : ""}
+              <span class="text-[11px] font-bold text-amber-400">Carga día: ${dayLoad}</span>
             </div>
-            <button type="button" data-del-feeling="${idx}" class="text-[11px] text-slate-500 hover:text-rose-400 shrink-0">Borrar</button>
+            <div class="space-y-1.5">
+              ${items.map(f => {
+                const color = f.soleo === "Rojo" ? "text-rose-300 bg-rose-500/15 border-rose-500/30"
+                  : f.soleo === "Ámbar" ? "text-amber-300 bg-amber-500/15 border-amber-400/30"
+                  : "text-emerald-300 bg-emerald-500/15 border-emerald-500/30";
+                const subLabel = f.activity === "Gimnasio fuerza" && f.gymSubtype ? ` (${f.gymSubtype})` : "";
+                const itemLoad = getDefaultActivityLoad(f);
+                return `
+                  <div class="rounded-lg bg-slate-950/70 border border-slate-800/80 p-2 flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span class="font-mono text-[11px] text-slate-400">${f.time || "--:--"}</span>
+                        <span class="font-bold text-white">${f.activity}${subLabel}</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${color}">Sóleo ${f.soleo}</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300">RPE ${f.rpe}</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-500/10 text-amber-300">Carga ${itemLoad}</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] bg-sky-500/15 text-sky-300">${f.context}</span>
+                      </div>
+                      ${f.note ? `<p class="text-xs text-slate-400 mt-1 truncate">${f.note}</p>` : ""}
+                    </div>
+                    <button type="button" data-del-id="${f.id}" class="text-[11px] text-slate-500 hover:text-rose-400 shrink-0">Borrar</button>
+                  </div>
+                `;
+              }).join("")}
+            </div>
           </div>
         `;
       }).join("");
 
-      list.querySelectorAll("[data-del-feeling]").forEach(btn => {
+      list.querySelectorAll("[data-del-id]").forEach(btn => {
         btn.addEventListener("click", () => {
-          const i = Number(btn.dataset.delFeeling);
-          state.feelings.splice(i, 1);
+          const id = btn.dataset.delId;
+          state.feelings = state.feelings.filter(f => f.id !== id);
           saveState();
           renderFeelings();
           renderToday();
@@ -860,9 +994,9 @@
     }
 
     function exportFeelingsCsv() {
-      const rows = ["date,activity,rpe,soleo,context,note"];
+      const rows = ["id,date,time,activity,gymSubtype,load,rpe,soleo,context,note"];
       state.feelings.forEach(f => {
-        rows.push(`${f.date},"${f.activity}",${f.rpe},${f.soleo},"${f.context}","${(f.note || "").replace(/"/g, '""')}"`);
+        rows.push(`${f.id || ""},${f.date},${f.time || "00:00"},"${f.activity}","${f.gymSubtype || ""}",${getDefaultActivityLoad(f)},${f.rpe},${f.soleo},"${f.context}","${(f.note || "").replace(/"/g, '""')}"`);
       });
       const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
@@ -876,12 +1010,17 @@
 
     function buildChatSummary() {
       const ev = evaluateSemaphore();
-      const lastF = state.feelings[0];
+      const sorted = [...state.feelings].sort((a, b) => `${b.date} ${b.time || "00:00"}`.localeCompare(`${a.date} ${a.time || "00:00"}`));
+      const lastF = sorted[0];
+      const latestDate = lastF?.date || "2026-12-25";
+      const dayInfo = getDailyTotals(latestDate);
+      const strengthDone = Boolean(state.dailyStrength[latestDate]);
       const pendingMicro = state.microcycle.filter(m => !m.done).slice(0, 3).map(m => `${m.day}: ${m.plan}`).join(" | ");
       return [
         `Resumen Coach Transvulcania (67 kg · Semáforo ${ev.status})`,
         `- Último bienestar (25 dic): FC reposo ${ev.latestW.rhr} lpm, HRV ${ev.latestW.hrv} ms, CTL ${Number(ev.latestW.ctl).toFixed(1)}, ATL ${Number(ev.latestW.atl).toFixed(1)}, TSB ${ev.tsb}.`,
-        lastF ? `- Última sensación (${lastF.date}): ${lastF.activity}, RPE ${lastF.rpe}/10, sóleo ${lastF.soleo}, contexto ${lastF.context}${lastF.note ? ` ("${lastF.note}")` : ""}.` : "",
+        `- Sesiones del ${latestDate} (${dayInfo.dayItems.length} reg., carga total ${dayInfo.totalLoad}, fuerza 15m: ${strengthDone ? "sí" : "no"}).`,
+        lastF ? `- Última sesión (${lastF.time || "--:--"}): ${lastF.activity}${lastF.gymSubtype ? ` [${lastF.gymSubtype}]` : ""}, RPE ${lastF.rpe}/10, sóleo ${lastF.soleo}, contexto ${lastF.context}${lastF.note ? ` ("${lastF.note}")` : ""}.` : "",
         `- Próximos días: ${pendingMicro}.`,
         `¿Ajustamos algo para la San Silvestre (8 km, 31 dic) o el sóleo?`
       ].filter(Boolean).join("\n");
@@ -890,6 +1029,14 @@
     // =========================================================================
     // 7. EVENTOS E INICIALIZACIÓN
     // =========================================================================
+    const activitySelect = document.getElementById("fActivity");
+    const gymSubtypeWrap = document.getElementById("gymSubtypeWrap");
+    function syncGymSubtypeVisibility() {
+      const isGym = activitySelect.value === "Gimnasio fuerza";
+      gymSubtypeWrap.classList.toggle("hidden", !isGym);
+    }
+    activitySelect.addEventListener("change", syncGymSubtypeVisibility);
+
     document.querySelectorAll(".nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
@@ -918,20 +1065,43 @@
 
     document.getElementById("feelingForm").addEventListener("submit", e => {
       e.preventDefault();
+      const activity = document.getElementById("fActivity").value;
+      const gymSubtype = activity === "Gimnasio fuerza" ? document.getElementById("fGymSubtype").value : null;
+      const dateVal = document.getElementById("fDate").value || "2026-12-26";
+      const timeVal = document.getElementById("fTime").value || "10:00";
+      const rawLoad = document.getElementById("fLoad").value;
+      const uniqueId = `f_${dateVal.replace(/-/g, "")}_${timeVal.replace(/:/g, "")}_${Date.now().toString(36)}`;
+
       state.feelings.unshift({
-        date: document.getElementById("fDate").value || "2026-12-26",
-        activity: document.getElementById("fActivity").value,
-        context: document.getElementById("fContext").value,
+        id: uniqueId,
+        date: dateVal,
+        time: timeVal,
+        activity,
+        gymSubtype,
+        load: rawLoad === "" ? null : Number(rawLoad),
         rpe: Number(document.getElementById("fRpe").value),
         soleo: state.selectedSoleo,
+        context: document.getElementById("fContext").value,
         note: document.getElementById("fNote").value.trim()
       });
       saveState();
       document.getElementById("fNote").value = "";
+      document.getElementById("fLoad").value = "";
       renderFeelings();
       renderToday();
-      showToast("Sensación guardada y semáforo actualizado.", "success");
+      showToast("Sesión añadida sin sobrescribir y semáforo actualizado.", "success");
     });
+
+    document.getElementById("btnToggleDailyStrength").addEventListener("click", () => {
+      const curDate = document.getElementById("dailyStrengthDate").value || "2026-12-26";
+      state.dailyStrength[curDate] = !state.dailyStrength[curDate];
+      saveState();
+      renderDailyStrength();
+      renderFeelings();
+      showToast(`Fuerza 15 min (${curDate}) ${state.dailyStrength[curDate] ? "marcada" : "desmarcada"}.`, "success");
+    });
+
+    document.getElementById("dailyStrengthDate").addEventListener("change", renderDailyStrength);
 
     document.getElementById("btnAddSession").addEventListener("click", () => {
       state.microcycle.push({ day: "Nuevo día", plan: "Rodaje suave o movilidad", focus: "Control sóleo", done: false });
@@ -949,9 +1119,13 @@
         try {
           const rows = parseCsv(String(reader.result || ""));
           if (!rows.length) return showToast("CSV de sensaciones vacío.", "error");
-          state.feelings = rows.map(r => ({
+          state.feelings = rows.map((r, i) => ({
+            id: r.id || `imp_${Date.now()}_${i}`,
             date: r.date || "2026-12-26",
+            time: r.time || "10:00",
             activity: r.activity || "Rodaje / Trail",
+            gymSubtype: r.activity === "Gimnasio fuerza" ? (r.gymSubtype || "Tren superior") : null,
+            load: r.load === "" || r.load === undefined ? null : Number(r.load),
             rpe: Number(r.rpe || 5),
             soleo: r.soleo || "Verde",
             context: r.context || "Normal",
@@ -960,7 +1134,7 @@
           saveState();
           renderFeelings();
           renderToday();
-          showToast(`Importadas ${state.feelings.length} sensaciones.`, "success");
+          showToast(`Importadas ${state.feelings.length} sesiones.`, "success");
         } catch (err) {
           showToast("Error al leer CSV de sensaciones.", "error");
         }
@@ -1049,11 +1223,14 @@
         activities: structuredClone(INITIAL_ACTIVITIES),
         wellness: structuredClone(INITIAL_WELLNESS),
         feelings: structuredClone(INITIAL_FEELINGS),
+        dailyStrength: structuredClone(INITIAL_DAILY_STRENGTH),
         microcycle: structuredClone(INITIAL_MICROCYCLE),
         races: structuredClone(INITIAL_RACES),
         selectedSoleo: "Ámbar"
       };
+      syncGymSubtypeVisibility();
       renderToday();
+      renderDailyStrength();
       renderFeelings();
       renderMicrocycle();
       renderRoute();
@@ -1062,7 +1239,9 @@
     });
 
     // Arranque inicial
+    syncGymSubtypeVisibility();
     renderToday();
+    renderDailyStrength();
     renderFeelings();
     renderMicrocycle();
     renderRoute();

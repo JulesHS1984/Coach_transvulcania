@@ -15,6 +15,7 @@
       --green: #22c55e;
       --amber: #f59e0b;
       --red: #ef4444;
+      --purple: #a78bfa;
       --border: #334155;
       --radius: 16px;
     }
@@ -221,10 +222,14 @@
     .tab.active { color: var(--accent); }
     .tab span.ico { font-size: 1.15rem; }
 
-    .bar-row { margin-bottom: 8px; }
-    .bar-label { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); margin-bottom: 3px; }
-    .bar-track { height: 10px; background: var(--bg); border-radius: 999px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+    .chart-box { width: 100%; overflow-x: auto; }
+    .chart-legend {
+      display: flex; gap: 14px; font-size: 0.74rem; color: var(--muted);
+      margin-top: 6px; flex-wrap: wrap;
+    }
+    .leg-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px;
+    }
 
     .toast {
       position: fixed;
@@ -249,6 +254,7 @@
   </header>
 
   <main>
+    <!-- VISTA 1: HOY -->
     <section id="view-hoy" class="view active">
       <div class="card">
         <div id="statusBanner" class="status-banner">
@@ -395,13 +401,10 @@
       </div>
     </section>
 
+    <!-- VISTA 2: GRÁFICOS -->
     <section id="view-graficos" class="view">
       <div class="card">
-        <h2>Carga diaria (últimos 7 días)</h2>
-        <div id="chartCarga"></div>
-      </div>
-      <div class="card">
-        <h2>Distancia de carrera (últimos 30 días)</h2>
+        <h2>Resumen últimos 30 días</h2>
         <div class="grid-2">
           <div class="stat">
             <div id="statKm30" class="val">0 km</div>
@@ -413,8 +416,37 @@
           </div>
         </div>
       </div>
+
+      <div class="card">
+        <h2>Carga diaria (últimos 7 días)</h2>
+        <div id="chartCarga" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>Km de carrera (últimos 30 días)</h2>
+        <div id="chartKm30" class="chart-box"></div>
+      </div>
+
+      <div class="card">
+        <h2>HRV y FC reposo (últimos 14 días)</h2>
+        <div id="chartWellness" class="chart-box"></div>
+        <div class="chart-legend">
+          <span><span class="leg-dot" style="background:#22c55e;"></span>HRV (ms)</span>
+          <span><span class="leg-dot" style="background:#f59e0b;"></span>FC reposo (lpm)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Horas de sueño (últimos 14 días)</h2>
+        <div id="chartSueno" class="chart-box"></div>
+        <div class="chart-legend">
+          <span><span class="leg-dot" style="background:#a78bfa;"></span>Sueño (h)</span>
+          <span><span class="leg-dot" style="background:#94a3b8;"></span>Referencia 7h</span>
+        </div>
+      </div>
     </section>
 
+    <!-- VISTA 3: RUTA MAYO -->
     <section id="view-ruta" class="view">
       <div class="card">
         <h2>Hoja de ruta · Media de Transvulcania (Mayo 2027)</h2>
@@ -684,6 +716,104 @@
       return fechas.length ? wellnessByDate[fechas[0]] : null;
     }
 
+    /* === HELPERS SVG SIN LIBRERÍAS === */
+    function renderBarSVG(containerId, items, color, options = {}) {
+      const el = document.getElementById(containerId);
+      const W = 520, H = 160, padL = 28, padR = 10, padT = 18, padB = 26;
+      const innerW = W - padL - padR;
+      const innerH = H - padT - padB;
+      const maxVal = Math.max(options.minMax || 1, ...items.map(i => i.val || 0));
+      const step = innerW / Math.max(1, items.length);
+      const barW = Math.max(4, step * 0.66);
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">`;
+      // Eje base
+      svg += `<line x1="${padL}" y1="${padT + innerH}" x2="${W - padR}" y2="${padT + innerH}" stroke="#334155" stroke-width="1"/>`;
+      // Línea de referencia opcional
+      if (options.refLine != null && options.refLine <= maxVal) {
+        const ry = padT + innerH - (options.refLine / maxVal) * innerH;
+        svg += `<line x1="${padL}" y1="${ry}" x2="${W - padR}" y2="${ry}" stroke="#94a3b8" stroke-dasharray="4 4" stroke-width="1"/>`;
+      }
+      // Etiqueta max
+      svg += `<text x="2" y="${padT + 8}" fill="#64748b" font-size="10">${Math.round(maxVal)}</text>`;
+      svg += `<text x="2" y="${padT + innerH}" fill="#64748b" font-size="10">0</text>`;
+
+      items.forEach((it, idx) => {
+        const v = it.val || 0;
+        const h = (v / maxVal) * innerH;
+        const x = padL + idx * step + (step - barW) / 2;
+        const y = padT + innerH - h;
+        svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="3" fill="${v > 0 ? color : '#1e293b'}"/>`;
+        if (options.showValues && v > 0) {
+          svg += `<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="9">${it.valLabel ?? v}</text>`;
+        }
+        const labelStep = options.labelStep || 1;
+        if (idx % labelStep === 0 || idx === items.length - 1) {
+          svg += `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="9">${it.label}</text>`;
+        }
+      });
+
+      svg += `</svg>`;
+      el.innerHTML = svg;
+    }
+
+    function renderWellnessLineSVG(containerId, days) {
+      const el = document.getElementById(containerId);
+      const valid = days.some(d => d.hrv != null || d.fc != null);
+      if (!valid) {
+        el.innerHTML = '<p class="entry-meta">Aún no hay datos en wellness-latest.json para los últimos 14 días.</p>';
+        return;
+      }
+      const W = 520, H = 165, padL = 30, padR = 12, padT = 16, padB = 26;
+      const innerW = W - padL - padR;
+      const innerH = H - padT - padB;
+      const vals = [];
+      days.forEach(d => {
+        if (d.hrv != null) vals.push(d.hrv);
+        if (d.fc != null) vals.push(d.fc);
+      });
+      const minV = Math.floor(Math.min(...vals) - 5);
+      const maxV = Math.ceil(Math.max(...vals) + 5);
+      const range = Math.max(10, maxV - minV);
+
+      const xPos = i => padL + (i / Math.max(1, days.length - 1)) * innerW;
+      const yPos = v => padT + innerH - ((v - minV) / range) * innerH;
+
+      const buildPath = key => {
+        let dStr = '';
+        let started = false;
+        days.forEach((d, i) => {
+          if (d[key] != null) {
+            dStr += `${started ? 'L' : 'M'}${xPos(i).toFixed(1)},${yPos(d[key]).toFixed(1)} `;
+            started = true;
+          }
+        });
+        return dStr;
+      };
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">`;
+      svg += `<line x1="${padL}" y1="${padT + innerH}" x2="${W - padR}" y2="${padT + innerH}" stroke="#334155" stroke-width="1"/>`;
+      svg += `<text x="2" y="${padT + 8}" fill="#64748b" font-size="10">${maxV}</text>`;
+      svg += `<text x="2" y="${padT + innerH}" fill="#64748b" font-size="10">${minV}</text>`;
+
+      const hrvPath = buildPath('hrv');
+      const fcPath = buildPath('fc');
+      if (hrvPath) svg += `<path d="${hrvPath}" fill="none" stroke="#22c55e" stroke-width="2.2" stroke-linejoin="round"/>`;
+      if (fcPath) svg += `<path d="${fcPath}" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linejoin="round"/>`;
+
+      days.forEach((d, i) => {
+        const x = xPos(i);
+        if (d.hrv != null) svg += `<circle cx="${x.toFixed(1)}" cy="${yPos(d.hrv).toFixed(1)}" r="2.8" fill="#22c55e"/>`;
+        if (d.fc != null) svg += `<circle cx="${x.toFixed(1)}" cy="${yPos(d.fc).toFixed(1)}" r="2.8" fill="#f59e0b"/>`;
+        if (i % 2 === 0 || i === days.length - 1) {
+          svg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="9">${d.label}</text>`;
+        }
+      });
+
+      svg += `</svg>`;
+      el.innerHTML = svg;
+    }
+
     function render() {
       const all = obtenerTodasLasActividades();
       const hoy = document.getElementById('inFecha').value;
@@ -746,7 +876,7 @@
       fBadge.textContent = fuerzaHoy ? 'Hecha hoy ✓' : 'Pendiente hoy';
       fBadge.className = fuerzaHoy ? 'sync-badge ok' : 'sync-badge';
 
-      // Semáforo (sóleo + contexto + sueño corto si aplica)
+      // Semáforo
       const banner = document.getElementById('statusBanner');
       const title = document.getElementById('statusTitle');
       const sub = document.getElementById('statusSub');
@@ -831,21 +961,46 @@
             `;
           }).join('');
 
-      const chartEl = document.getElementById('chartCarga');
-      const days = [];
+      // 1. Gráfica Carga 7 días
+      const carga7Items = [];
       for (let i = 6; i >= 0; i--) {
         const d = new Date(now); d.setDate(now.getDate() - i);
         const ds = d.toISOString().slice(0, 10);
-        const sum = all.filter(x => x.fecha === ds).reduce((s, x) => s + Number(x.carga || 0), 0);
-        days.push({ ds: ds.slice(5), sum });
+        const sum = Math.round(all.filter(x => x.fecha === ds).reduce((s, x) => s + Number(x.carga || 0), 0));
+        carga7Items.push({ label: ds.slice(5), val: sum });
       }
-      const maxC = Math.max(10, ...days.map(d => d.sum));
-      chartEl.innerHTML = days.map(d => `
-        <div class="bar-row">
-          <div class="bar-label"><span>${d.ds}</span><span>${Math.round(d.sum)}</span></div>
-          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((d.sum / maxC) * 100)}%"></div></div>
-        </div>
-      `).join('');
+      renderBarSVG('chartCarga', carga7Items, '#38bdf8', { minMax: 20, showValues: true });
+
+      // 2. Gráfica Km 30 días
+      const km30Items = [];
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date(now); d.setDate(now.getDate() - i);
+        const ds = d.toISOString().slice(0, 10);
+        const sum = +(all.filter(x => x.fecha === ds).reduce((s, x) => s + Number(x.distanciaKm || 0), 0)).toFixed(1);
+        km30Items.push({ label: ds.slice(8), val: sum });
+      }
+      renderBarSVG('chartKm30', km30Items, '#22c55e', { minMax: 10, labelStep: 5 });
+
+      // 3 y 4. Gráficas Wellness 14 días (HRV/FC y Sueño)
+      const w14Days = [];
+      const sueno14Items = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(now); d.setDate(now.getDate() - i);
+        const ds = d.toISOString().slice(0, 10);
+        const wd = wellnessByDate[ds] || {};
+        w14Days.push({
+          label: ds.slice(5),
+          hrv: wd.hrv ?? null,
+          fc: wd.fcReposo ?? null
+        });
+        sueno14Items.push({
+          label: ds.slice(5),
+          val: wd.suenoHoras ?? 0,
+          valLabel: wd.suenoHoras != null ? `${wd.suenoHoras}` : ''
+        });
+      }
+      renderWellnessLineSVG('chartWellness', w14Days);
+      renderBarSVG('chartSueno', sueno14Items, '#a78bfa', { minMax: 9, refLine: 7, showValues: true, labelStep: 2 });
     }
 
     function copiarResumen() {

@@ -1,0 +1,30 @@
+{
+  "actualizado": "2026-12-27",
+  "objetivo": "Cierre de diciembre y San Silvestre sin sobrecargar el sóleo",
+  "sesiones": [
+    {
+      "fecha": "2026-12-27",
+      "titulo": "Rodaje suave + fuerza diaria 15 min",
+      "tipo": "Run",
+      "duracionMin": 40,
+      "intensidad": "Z2 baja",
+      "notas": "Ritmo cómodo, vigilar sóleo"
+    },
+    {
+      "fecha": "2026-12-30",
+      "titulo": "Partido de tenis",
+      "tipo": "Tenis",
+      "duracionMin": 75,
+      "intensidad": "Moderada-Alta",
+      "notas": "Calentar bien gemelo y sóleo"
+    },
+    {
+      "fecha": "2026-12-31",
+      "titulo": "San Silvestre",
+      "tipo": "Run",
+      "duracionMin": 45,
+      "intensidad": "Alta",
+      "notas": "Sensaciones y semáforo al terminar"
+    }
+  ]
+}

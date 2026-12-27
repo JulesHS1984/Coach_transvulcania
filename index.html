@@ -182,6 +182,14 @@
       gap: 10px;
     }
     .entry-meta { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+    .plan-item {
+      background: var(--card-2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      border-left: 3px solid var(--accent);
+    }
+    .plan-item:last-child { margin-bottom: 0; }
     .badge {
       display: inline-block;
       font-size: 0.68rem;
@@ -278,6 +286,15 @@
             <div class="lbl">Carga 7 días</div>
           </div>
         </div>
+      </div>
+
+      <!-- SESIONES PLANIFICADAS (SOLO LECTURA) -->
+      <div class="card" id="card-plan">
+        <h2>
+          <span>📅 Sesiones planificadas</span>
+          <span id="planMetaBadge" class="sync-badge">Plan</span>
+        </h2>
+        <div id="plan-list" class="entry-meta">Cargando plan...</div>
       </div>
 
       <!-- BIENESTAR AUTOMÁTICO (INTERVALS) -->
@@ -393,6 +410,11 @@
           <button class="btn btn-secondary" style="margin-top:0;" onclick="exportarCSV()">Exportar CSV</button>
           <button class="btn btn-secondary" style="margin-top:0;" onclick="recargarIntervals()">Recargar JSON</button>
         </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <button class="btn btn-secondary" style="margin-top:0;" onclick="exportarJSON()">Exportar JSON</button>
+          <button class="btn btn-secondary" style="margin-top:0;" onclick="document.getElementById('inputImportJSON').click()">Importar JSON</button>
+        </div>
+        <input id="inputImportJSON" type="file" accept="application/json,.json" style="display:none;" onchange="importarJSON(this)" />
       </div>
 
       <div class="card">
@@ -550,7 +572,12 @@
     function getManualLogs() {
       const raw = localStorage.getItem(MANUAL_KEY);
       if (raw) {
-        try { return JSON.parse(raw); } catch { return []; }
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+          if (parsed && Array.isArray(parsed.entries)) return parsed.entries;
+          return [];
+        } catch { return []; }
       }
       const legacy = localStorage.getItem('activities');
       if (legacy) {
@@ -630,6 +657,40 @@
       }
     }
 
+    async function loadPlannedSessions() {
+      const container = document.getElementById('plan-list');
+      const badge = document.getElementById('planMetaBadge');
+      try {
+        const res = await fetch(`./plan-semana.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('Plan no encontrado');
+        const data = await res.json();
+        const hoy = document.getElementById('inFecha').value || new Date().toISOString().slice(0, 10);
+        const proximas = (data.sesiones || [])
+          .filter(s => s.fecha >= hoy)
+          .sort((a, b) => a.fecha.localeCompare(b.fecha));
+
+        badge.textContent = data.actualizado ? `Act. ${data.actualizado}` : 'Plan';
+        badge.className = 'sync-badge ok';
+
+        if (!proximas.length) {
+          container.textContent = 'No hay sesiones pendientes en el plan.';
+          return;
+        }
+
+        container.innerHTML = proximas.map(s => `
+          <div class="plan-item">
+            <div><strong>${s.fecha} · ${s.titulo}</strong></div>
+            <div class="entry-meta">${s.tipo || 'Sesión'} · ${s.duracionMin ?? 0} min · ${s.intensidad || 'Sin zona'}</div>
+            ${s.notas ? `<div class="entry-meta">${s.notas}</div>` : ''}
+          </div>
+        `).join('');
+      } catch {
+        badge.textContent = 'Sin plan';
+        badge.className = 'sync-badge';
+        container.textContent = 'Sube plan-semana.json al repo para ver las sesiones sugeridas aquí.';
+      }
+    }
+
     function obtenerTodasLasActividades() {
       const manuales = getManualLogs().map(m => ({ ...m, source: 'manual' }));
       return [...manuales, ...intervalsActivities].sort((a, b) =>
@@ -642,7 +703,7 @@
       const hora = document.getElementById('inHora').value || '12:00';
       const logs = getManualLogs();
       logs.push({
-        id: `m_${Date.now()}`,
+        id: `man_${Date.now()}`,
         source: 'manual',
         fecha,
         hora,
@@ -673,7 +734,7 @@
 
       const logs = getManualLogs();
       logs.push({
-        id: `m_${Date.now()}`,
+        id: `man_${Date.now()}`,
         source: 'manual',
         fecha,
         hora,
@@ -704,10 +765,11 @@
     async function recargarIntervals() {
       [intervalsActivities, wellnessByDate] = await Promise.all([
         cargarIntervalsAuto(),
-        cargarBienestarAuto()
+        cargarBienestarAuto(),
+        loadPlannedSessions()
       ]);
       render();
-      showToast('Intervals y bienestar actualizados');
+      showToast('Intervals, bienestar y plan actualizados');
     }
 
     function getBienestarReferencia(hoy) {
@@ -716,7 +778,6 @@
       return fechas.length ? wellnessByDate[fechas[0]] : null;
     }
 
-    /* === HELPERS SVG SIN LIBRERÍAS === */
     function renderBarSVG(containerId, items, color, options = {}) {
       const el = document.getElementById(containerId);
       const W = 520, H = 160, padL = 28, padR = 10, padT = 18, padB = 26;
@@ -727,14 +788,11 @@
       const barW = Math.max(4, step * 0.66);
 
       let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">`;
-      // Eje base
       svg += `<line x1="${padL}" y1="${padT + innerH}" x2="${W - padR}" y2="${padT + innerH}" stroke="#334155" stroke-width="1"/>`;
-      // Línea de referencia opcional
       if (options.refLine != null && options.refLine <= maxVal) {
         const ry = padT + innerH - (options.refLine / maxVal) * innerH;
         svg += `<line x1="${padL}" y1="${ry}" x2="${W - padR}" y2="${ry}" stroke="#94a3b8" stroke-dasharray="4 4" stroke-width="1"/>`;
       }
-      // Etiqueta max
       svg += `<text x="2" y="${padT + 8}" fill="#64748b" font-size="10">${Math.round(maxVal)}</text>`;
       svg += `<text x="2" y="${padT + innerH}" fill="#64748b" font-size="10">0</text>`;
 
@@ -849,7 +907,6 @@
         ultimoContexto = manuales[0].contexto || '';
       }
 
-      // Bienestar KPIs
       const w = getBienestarReferencia(hoy);
       const wBadge = document.getElementById('wellnessFechaBadge');
       if (w) {
@@ -876,7 +933,6 @@
       fBadge.textContent = fuerzaHoy ? 'Hecha hoy ✓' : 'Pendiente hoy';
       fBadge.className = fuerzaHoy ? 'sync-badge ok' : 'sync-badge';
 
-      // Semáforo
       const banner = document.getElementById('statusBanner');
       const title = document.getElementById('statusTitle');
       const sub = document.getElementById('statusSub');
@@ -902,7 +958,6 @@
         sub.textContent = 'Carga controlada. Puedes seguir el plan previsto.';
       }
 
-      // Historial agrupado por fecha
       const groups = {};
       all.slice(0, 40).forEach(a => {
         if (!groups[a.fecha]) groups[a.fecha] = [];
@@ -961,7 +1016,6 @@
             `;
           }).join('');
 
-      // 1. Gráfica Carga 7 días
       const carga7Items = [];
       for (let i = 6; i >= 0; i--) {
         const d = new Date(now); d.setDate(now.getDate() - i);
@@ -971,7 +1025,6 @@
       }
       renderBarSVG('chartCarga', carga7Items, '#38bdf8', { minMax: 20, showValues: true });
 
-      // 2. Gráfica Km 30 días
       const km30Items = [];
       for (let i = 29; i >= 0; i--) {
         const d = new Date(now); d.setDate(now.getDate() - i);
@@ -981,7 +1034,6 @@
       }
       renderBarSVG('chartKm30', km30Items, '#22c55e', { minMax: 10, labelStep: 5 });
 
-      // 3 y 4. Gráficas Wellness 14 días (HRV/FC y Sueño)
       const w14Days = [];
       const sueno14Items = [];
       for (let i = 13; i >= 0; i--) {
@@ -1040,6 +1092,56 @@
       URL.revokeObjectURL(url);
     }
 
+    function exportarJSON() {
+      const logs = getManualLogs();
+      const payload = {
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        owner: 'athlete',
+        storageKey: MANUAL_KEY,
+        entries: logs
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `manual-logs-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exportadas ${logs.length} entradas`);
+    }
+
+    function importarJSON(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.entries) ? parsed.entries : []);
+          const logs = getManualLogs();
+          const seenIds = new Set(logs.map(e => e.id));
+          let added = 0;
+          incoming.forEach((item, idx) => {
+            if (!item || typeof item !== 'object') return;
+            const id = item.id || `man_imp_${Date.now()}_${idx}`;
+            if (seenIds.has(id)) return;
+            logs.push({ ...item, id, source: 'manual' });
+            seenIds.add(id);
+            added++;
+          });
+          saveManualLogs(logs);
+          render();
+          showToast(`Importadas ${added} entradas nuevas`);
+        } catch {
+          showToast('JSON inválido');
+        } finally {
+          input.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
     async function init() {
       setDefaultDateTime();
       bindPills('soleoPills', v => selectedSoleo = v);
@@ -1048,7 +1150,8 @@
       render();
       [intervalsActivities, wellnessByDate] = await Promise.all([
         cargarIntervalsAuto(),
-        cargarBienestarAuto()
+        cargarBienestarAuto(),
+        loadPlannedSessions()
       ]);
       render();
     }

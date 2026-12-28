@@ -331,18 +331,12 @@
           <button type="button" class="pill" data-val="Tren superior">Tren superior</button>
           <button type="button" class="pill" data-val="Sóleo">Sóleo</button>
         </div>
-        <label>Semáforo sóleo tras la fuerza</label>
-        <div class="pill-row" id="fuerzaSoleoPills">
-          <button type="button" class="pill active-green" data-val="verde">Verde</button>
-          <button type="button" class="pill" data-val="ambar">Ámbar</button>
-          <button type="button" class="pill" data-val="rojo">Rojo</button>
-        </div>
         <button class="btn btn-primary" onclick="guardarFuerzaDiaria()">Registrar fuerza diaria</button>
       </div>
 
       <!-- REGISTRO MULTI-ACTIVIDAD -->
       <div class="card">
-        <h2>Registrar actividad / sensaciones</h2>
+        <h2>Registrar actividad</h2>
         <div class="grid-2">
           <div>
             <label for="inFecha">Fecha</label>
@@ -374,7 +368,7 @@
         <div class="grid-2">
           <div>
             <label for="inRpe">RPE (1-10)</label>
-            <input type="number" id="inRpe" min="1" max="10" value="5" />
+            <input type="number" id="inRpe" min="1" max="10" value="5" placeholder="Opcional en gimnasio" />
           </div>
           <div>
             <label for="inCarga">Carga est. (opcional)</label>
@@ -382,25 +376,34 @@
           </div>
         </div>
 
+        <button class="btn btn-primary" onclick="guardarActividad()">Guardar actividad</button>
+      </div>
+
+      <div class="card">
+        <h2>Registro diario de sóleo y sensaciones</h2>
+        <label for="registroFecha">Fecha</label>
+        <input type="date" id="registroFecha" required />
+
         <label>Estado del sóleo</label>
-        <div class="pill-row" id="soleoPills">
+        <div class="pill-row" id="registroSoleoPills">
           <button type="button" class="pill active-green" data-val="verde">Verde</button>
           <button type="button" class="pill" data-val="ambar">Ámbar</button>
           <button type="button" class="pill" data-val="rojo">Rojo</button>
         </div>
 
-        <label for="inContexto">Contexto exógeno (filtro de ruido)</label>
-        <select id="inContexto">
+        <label for="registroContexto">Inconveniente o contexto (opcional)</label>
+        <select id="registroContexto">
           <option value="">Ninguno</option>
           <option value="alcohol">Alcohol / salida nocturna</option>
           <option value="sueno_cortado">Sueño cortado / familia</option>
           <option value="partido">Partido / impacto extra</option>
         </select>
 
-        <label for="inNotas">Notas</label>
-        <textarea id="inNotas" placeholder="Ej. buenas sensaciones, ligera carga gemelo..."></textarea>
+        <label for="registroNotas">Comentarios</label>
+        <textarea id="registroNotas" placeholder="Ej. buenas sensaciones, ligera carga en el gemelo..."></textarea>
 
-        <button class="btn btn-primary" onclick="guardarActividad()">Guardar actividad</button>
+        <button class="btn btn-primary" onclick="guardarRegistroDiario()">Guardar registro diario</button>
+        <div id="registroDiarioList"></div>
       </div>
 
       <div class="card">
@@ -513,14 +516,14 @@
 
   <script>
     const MANUAL_KEY = 'coachManualLogs';
+    const DAILY_KEY = 'coachDailyLogs';
     const INTERVALS_CACHE_KEY = 'coachIntervalsCache';
     const WELLNESS_CACHE_KEY = 'coachWellnessCache';
 
     let intervalsActivities = [];
     let wellnessByDate = {};
-    let selectedSoleo = 'verde';
+    let selectedDailySoleo = 'verde';
     let selectedFuerzaEnfoque = 'General / mixta';
-    let selectedFuerzaSoleo = 'verde';
 
     function setDefaultDateTime() {
       const now = new Date();
@@ -531,6 +534,7 @@
       const mi = String(now.getMinutes()).padStart(2, '0');
       document.getElementById('inFecha').value = `${yyyy}-${mm}-${dd}`;
       document.getElementById('inHora').value = `${hh}:${mi}`;
+      document.getElementById('registroFecha').value = `${yyyy}-${mm}-${dd}`;
     }
 
     function showToast(msg) {
@@ -538,6 +542,24 @@
       t.textContent = msg;
       t.style.display = 'block';
       setTimeout(() => { t.style.display = 'none'; }, 2400);
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
+    }
+
+    function etiquetaContexto(contexto) {
+      return ({
+        alcohol: 'Alcohol / salida nocturna',
+        sueno_cortado: 'Sueño cortado / familia',
+        partido: 'Partido / impacto extra'
+      })[contexto] || contexto;
     }
 
     function cambiarVista(id, btn) {
@@ -550,6 +572,9 @@
     function toggleSubtipo() {
       const tipo = document.getElementById('inTipo').value;
       document.getElementById('subtipoWrap').style.display = tipo === 'Gimnasio fuerza' ? 'block' : 'none';
+      const rpe = document.getElementById('inRpe');
+      if (tipo === 'Gimnasio fuerza') rpe.value = '';
+      else if (!rpe.value) rpe.value = '5';
     }
 
     function bindPills(containerId, cb) {
@@ -594,6 +619,19 @@
 
     function saveManualLogs(list) {
       localStorage.setItem(MANUAL_KEY, JSON.stringify(list));
+    }
+
+    function getDailyLogs() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(DAILY_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveDailyLogs(list) {
+      localStorage.setItem(DAILY_KEY, JSON.stringify(list));
     }
 
     async function cargarIntervalsAuto() {
@@ -711,8 +749,6 @@
         subtipo: selectedFuerzaEnfoque,
         nombre: `Fuerza diaria (${selectedFuerzaEnfoque})`,
         rpe: 3,
-        soleo: selectedFuerzaSoleo,
-        contexto: '',
         carga: 5,
         distanciaKm: 0,
         notas: 'Bloque diario de 15 min'
@@ -727,10 +763,9 @@
       const hora = document.getElementById('inHora').value || '12:00';
       const tipo = document.getElementById('inTipo').value;
       const subtipo = tipo === 'Gimnasio fuerza' ? document.getElementById('inSubtipo').value : '';
-      const rpe = Number(document.getElementById('inRpe').value) || 5;
+      const rpeValue = document.getElementById('inRpe').value;
+      const rpe = tipo === 'Gimnasio fuerza' && !rpeValue ? null : Number(rpeValue) || 5;
       const carga = Number(document.getElementById('inCarga').value) || 0;
-      const contexto = document.getElementById('inContexto').value;
-      const notas = document.getElementById('inNotas').value.trim();
 
       const logs = getManualLogs();
       logs.push({
@@ -742,17 +777,36 @@
         subtipo,
         nombre: subtipo ? `${tipo} (${subtipo})` : tipo,
         rpe,
-        soleo: selectedSoleo,
-        contexto,
         carga,
         distanciaKm: 0,
-        notas
       });
       saveManualLogs(logs);
-      document.getElementById('inNotas').value = '';
       document.getElementById('inCarga').value = '';
       render();
       showToast('Actividad guardada');
+    }
+
+    function guardarRegistroDiario() {
+      const fecha = document.getElementById('registroFecha').value;
+      if (!fecha) {
+        showToast('Selecciona una fecha para el registro');
+        return;
+      }
+
+      const logs = getDailyLogs();
+      logs.push({
+        id: `daily_${Date.now()}`,
+        fecha,
+        soleo: selectedDailySoleo,
+        contexto: document.getElementById('registroContexto').value,
+        notas: document.getElementById('registroNotas').value.trim(),
+        creadoEn: new Date().toISOString()
+      });
+      saveDailyLogs(logs);
+      document.getElementById('registroNotas').value = '';
+      document.getElementById('registroContexto').value = '';
+      render();
+      showToast('Registro diario guardado');
     }
 
     function borrarManual(id) {
@@ -760,6 +814,12 @@
       saveManualLogs(logs);
       render();
       showToast('Registro eliminado');
+    }
+
+    function borrarRegistroDiario(id) {
+      saveDailyLogs(getDailyLogs().filter(item => item.id !== id));
+      render();
+      showToast('Registro diario eliminado');
     }
 
     async function recargarIntervals() {
@@ -901,11 +961,35 @@
         }
       });
 
-      const manuales = getManualLogs().sort((a, b) => `${b.fecha}T${b.hora}`.localeCompare(`${a.fecha}T${a.hora}`));
-      if (manuales.length) {
-        ultimoSoleo = manuales[0].soleo || 'verde';
-        ultimoContexto = manuales[0].contexto || '';
+      const manuales = getManualLogs();
+      const dailyLogs = getDailyLogs().sort((a, b) =>
+        `${b.fecha}T${b.creadoEn || ''}`.localeCompare(`${a.fecha}T${a.creadoEn || ''}`)
+      );
+      const estadosAnteriores = manuales
+        .filter(item => item.soleo || item.contexto)
+        .map(item => ({ ...item, orden: `${item.fecha}T${item.hora || '00:00'}` }));
+      const ultimoRegistro = [
+        ...dailyLogs.map(item => ({ ...item, orden: `${item.fecha}T23:59:59` })),
+        ...estadosAnteriores
+      ].sort((a, b) => b.orden.localeCompare(a.orden))[0];
+      if (ultimoRegistro) {
+        ultimoSoleo = ultimoRegistro.soleo || 'verde';
+        ultimoContexto = ultimoRegistro.contexto || '';
       }
+
+      const dailyList = document.getElementById('registroDiarioList');
+      dailyList.innerHTML = dailyLogs.length
+        ? `<h3 class="entry-meta">Registros recientes</h3>${dailyLogs.slice(0, 20).map(item => `
+            <div class="entry">
+              <div>
+                <div><span class="badge b-${escapeHtml(item.soleo)}">Sóleo ${escapeHtml(item.soleo)}</span><strong>${escapeHtml(item.fecha)}</strong></div>
+                ${item.contexto ? `<div class="entry-meta">Contexto: ${escapeHtml(etiquetaContexto(item.contexto))}</div>` : ''}
+                ${item.notas ? `<div class="entry-meta">${escapeHtml(item.notas)}</div>` : ''}
+              </div>
+              <button class="btn btn-sm btn-danger" onclick="borrarRegistroDiario('${escapeHtml(item.id)}')">✕</button>
+            </div>
+          `).join('')}`
+        : '<p class="entry-meta">Todavía no hay registros diarios.</p>';
 
       const w = getBienestarReferencia(hoy);
       const wBadge = document.getElementById('wellnessFechaBadge');
@@ -1057,11 +1141,18 @@
 
     function copiarResumen() {
       const all = obtenerTodasLasActividades().slice(0, 15);
+      const dailyLogs = getDailyLogs().sort((a, b) =>
+        `${b.fecha}T${b.creadoEn || ''}`.localeCompare(`${a.fecha}T${a.creadoEn || ''}`)
+      );
       const hoy = document.getElementById('inFecha').value;
       const w = getBienestarReferencia(hoy);
       const lines = ['Resumen Coach Transvulcania:'];
       if (w) {
         lines.push(`Bienestar (${w.fecha}): HRV ${w.hrv ?? '—'} ms | FC reposo ${w.fcReposo ?? '—'} | Sueño ${w.suenoHoras ?? '—'}h`);
+      }
+      if (dailyLogs.length) {
+        const registro = dailyLogs[0];
+        lines.push(`${registro.fecha} [DIARIO] Sóleo ${registro.soleo}${registro.contexto ? ` | Contexto: ${etiquetaContexto(registro.contexto)}` : ''}${registro.notas ? ` | ${registro.notas}` : ''}`);
       }
       all.forEach(a => {
         const tag = a.source === 'intervals' ? '[IV]' : '[MAN]';
@@ -1095,11 +1186,12 @@
     function exportarJSON() {
       const logs = getManualLogs();
       const payload = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: new Date().toISOString(),
         owner: 'athlete',
         storageKey: MANUAL_KEY,
-        entries: logs
+        entries: logs,
+        dailyLogs: getDailyLogs()
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1131,8 +1223,21 @@
             added++;
           });
           saveManualLogs(logs);
+          const incomingDaily = Array.isArray(parsed.dailyLogs) ? parsed.dailyLogs : [];
+          const dailyLogs = getDailyLogs();
+          const seenDailyIds = new Set(dailyLogs.map(item => item.id));
+          let dailyAdded = 0;
+          incomingDaily.forEach((item, idx) => {
+            if (!item || typeof item !== 'object') return;
+            const id = item.id || `daily_imp_${Date.now()}_${idx}`;
+            if (seenDailyIds.has(id)) return;
+            dailyLogs.push({ ...item, id });
+            seenDailyIds.add(id);
+            dailyAdded++;
+          });
+          saveDailyLogs(dailyLogs);
           render();
-          showToast(`Importadas ${added} entradas nuevas`);
+          showToast(`Importadas ${added} actividades y ${dailyAdded} registros diarios`);
         } catch {
           showToast('JSON inválido');
         } finally {
@@ -1144,9 +1249,8 @@
 
     async function init() {
       setDefaultDateTime();
-      bindPills('soleoPills', v => selectedSoleo = v);
+      bindPills('registroSoleoPills', v => selectedDailySoleo = v);
       bindPills('fuerzaEnfoquePills', v => selectedFuerzaEnfoque = v);
-      bindPills('fuerzaSoleoPills', v => selectedFuerzaSoleo = v);
       render();
       [intervalsActivities, wellnessByDate] = await Promise.all([
         cargarIntervalsAuto(),
